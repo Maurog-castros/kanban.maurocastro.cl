@@ -1,6 +1,6 @@
 import type { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
@@ -28,7 +28,7 @@ export const authOptions: NextAuthOptions = {
         return false;
       }
 
-      await db.execute(
+      await getDb().execute(
         `INSERT INTO users
           (google_subject, email, email_verified_at, display_name, avatar_url, role, last_login_at)
          VALUES (?, ?, NOW(), ?, ?, 'member', NOW())

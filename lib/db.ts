@@ -1,19 +1,28 @@
-import mysql from "mysql2/promise";
+import mysql, { type Pool } from "mysql2/promise";
 
 const required = ["IPDB", "DBUSER", "DBPASS", "DBNAME"] as const;
+let pool: Pool | null = null;
 
-for (const key of required) {
-  if (!process.env[key]) {
-    throw new Error(`Missing required database setting: ${key}`);
+export function getDb(): Pool {
+  if (pool) {
+    return pool;
   }
-}
 
-export const db = mysql.createPool({
-  host: process.env.IPDB,
-  user: process.env.DBUSER,
-  password: process.env.DBPASS,
-  database: process.env.DBNAME,
-  connectionLimit: 5,
-  enableKeepAlive: true,
-  charset: "utf8mb4",
-});
+  for (const key of required) {
+    if (!process.env[key]) {
+      throw new Error(`Missing required database setting: ${key}`);
+    }
+  }
+
+  pool = mysql.createPool({
+    host: process.env.IPDB,
+    user: process.env.DBUSER,
+    password: process.env.DBPASS,
+    database: process.env.DBNAME,
+    connectionLimit: 5,
+    enableKeepAlive: true,
+    charset: "utf8mb4",
+  });
+
+  return pool;
+}
