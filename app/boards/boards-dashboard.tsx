@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { signOut } from "next-auth/react";
 import { useMemo, useState } from "react";
 import styles from "./dashboard.module.css";
 
@@ -78,6 +79,7 @@ export function BoardsDashboard() {
         <button className={styles.createTop} type="button" onClick={() => setCreateOpen(true)}><Icon name="plus" size={18}/><span>Crear</span></button>
         <button className={styles.iconButton} type="button" aria-label="Notificaciones"><Icon name="bell"/></button>
         <button className={styles.avatar} type="button" aria-label="Abrir menú de perfil">MC</button>
+        <button className={styles.iconButton} type="button" onClick={() => signOut({ callbackUrl: "/login" })} aria-label="Cerrar sesión" title="Cerrar sesión"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
       </header>
 
       <aside id="dashboard-sidebar" className={`${styles.sidebar} ${sidebarOpen ? styles.sidebarOpen : ""}`}>

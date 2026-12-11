@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/lib/auth";
+import { getSafeSession } from "@/lib/session";
 import { BoardsDashboard } from "./boards-dashboard";
 
 export const metadata: Metadata = {
@@ -10,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function BoardsPage() {
-  const session = await getServerSession(authOptions);
+  const session = await getSafeSession();
 
   if (!session?.user?.email) {
     redirect("/login");
