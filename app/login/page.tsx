@@ -1,5 +1,8 @@
 import { GoogleSignIn } from "./google-sign-in";
 import Link from "next/link";
+import { getServerSession } from "next-auth";
+import { redirect } from "next/navigation";
+import { authOptions } from "@/lib/auth";
 
 function BrandMark() {
   return (
@@ -11,7 +14,13 @@ function BrandMark() {
   );
 }
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const session = await getServerSession(authOptions);
+
+  if (session?.user?.email) {
+    redirect("/boards");
+  }
+
   const oauthConfigured = Boolean(
     process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.NEXTAUTH_SECRET,
   );
