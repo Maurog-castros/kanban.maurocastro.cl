@@ -81,5 +81,10 @@ jobs:
           state-name: .ftps-deploy-state.json
           dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
           dangerous-clean-slate: false
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/.env
+            **/.env.*
           log-level: standard
           timeout: 120000
