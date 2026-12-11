@@ -1,0 +1,85 @@
+name: Deploy production by FTPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Show FTPS changes without uploading them
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: kanban-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Use Node.js 20
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "20.20.2"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate source
+        run: npm run lint
+
+      - name: Build standalone application
+        run: npm run build
+
+      - name: Prepare deploy package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p deploy/.next deploy/tmp
+          cp -a .next/standalone/. deploy/
+          cp -a .next/static deploy/.next/static
+          if [[ -d public ]]; then
+            cp -a public deploy/public
+          fi
+          cp server.mjs app.js deploy/
+          find deploy -type f \( -name '.env' -o -name '.env.*' \) -delete
+          printf '%s\n' "$GITHUB_SHA" > deploy/deploy-revision.txt
+          printf '%s\n' "$GITHUB_SHA" > deploy/tmp/restart.txt
+          test -f deploy/server.js
+          test -f deploy/server.mjs
+          test -d deploy/.next/static
+          if find deploy -type f \( -name '.env' -o -name '.env.*' \) | grep -q .; then
+            echo 'Environment file found in deploy package' >&2
+            exit 1
+          fi
+
+      - name: Deploy package over FTPS
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
+        with:
+          server: ${{ secrets.FTPS_SERVER }}
+          username: ${{ secrets.FTPS_USERNAME }}
+          password: ${{ secrets.FTPS_PASSWORD }}
+          protocol: ftps
+          port: 21
+          security: strict
+          local-dir: ./deploy/
+          server-dir: ${{ secrets.FTPS_SERVER_DIR }}
+          state-name: .ftps-deploy-state.json
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          dangerous-clean-slate: false
+          log-level: standard
+          timeout: 120000
