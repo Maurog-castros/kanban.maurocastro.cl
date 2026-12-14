@@ -4,7 +4,7 @@
   flex-direction: column;
   background: linear-gradient(145deg, #384962, #13223a);
   color: #edf2fb;
-  font: 15px/1.4 system-ui;
+  font: 14px/20px system-ui;
   color-scheme: dark;
 }
 .kb :is(nav, header, h2, article) {
@@ -14,11 +14,11 @@
 }
 .kb nav,
 .kb header {
-  padding: 10px 18px;
+  padding: 8px 12px;
   background: #191d24;
 }
 .kb header {
-  background: #12192766;
+  background: #12192799;
   flex-wrap: wrap;
 }
 .kb a {
@@ -29,7 +29,7 @@
 }
 .kb nav input {
   margin: auto;
-  width: min(48vw, 720px);
+  width: min(60vw, 780px);
   min-width: 0;
 }
 .kb button,
@@ -63,10 +63,9 @@
   white-space: nowrap;
 }
 .kb h1 {
-  font-size: 19px;
+  font-size: 16px;
   margin: 0;
-  border-left: 1px solid #ffffff44;
-  padding-left: 14px;
+  padding-left: 8px;
   overflow-wrap: anywhere;
 }
 .kb small {
@@ -76,17 +75,18 @@
 .lanes {
   display: flex;
   align-items: start;
-  gap: 13px;
+  gap: 12px;
   overflow: auto;
   flex: 1;
-  padding: 16px;
+  padding: 12px;
+  scroll-padding: 12px;
   scroll-snap-type: x proximity;
 }
 .lanes section,
 .kb .more {
-  flex: 0 0 min(290px, 86vw);
-  background: #10141b;
-  border-radius: 14px;
+  flex: 0 0 min(272px, 86vw);
+  background: #101204;
+  border-radius: 12px;
   padding: 8px;
   scroll-snap-align: start;
 }
@@ -97,7 +97,7 @@
 }
 .kb h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   justify-content: space-between;
 }
 .tasks {
@@ -106,11 +106,13 @@
   scrollbar-width: thin;
 }
 .kb article {
-  background: #272c35;
+  background: #242528;
   border-radius: 9px;
-  align-items: start;
-  margin: 3px 0 8px;
-  padding: 3px 6px;
+  position: relative;
+  display: block;
+  overflow: hidden;
+  color: #d2d4d8;
+  margin: 0 0 8px;
   gap: 0;
   transition: opacity 120ms ease;
 }
@@ -126,17 +128,24 @@
   transition: height 90ms ease;
 }
 .kb article button {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
+  display: block;
+  padding: 8px 12px;
 }
 .kb article input {
-  margin-top: 13px;
-  accent-color: #54d6ad;
+  position: absolute;
+  left: 12px;
+  margin: 0;
+  appearance: none;
+  border-radius: 50%;
+  border: 1.6px solid #b4b8bf;
+  padding: 0;
+  background: transparent;
   width: 16px;
   height: 16px;
   cursor: pointer;
 }
-.kb article input:checked + button {
+.kb article input:checked + button .cardTitle {
   text-decoration: line-through;
   color: #98aaae;
 }
@@ -192,4 +201,223 @@
 }
 .kb [role="alert"] {
   color: #ffb4a9;
+}
+.kb nav input,
+.kb nav button {
+  height: 32px;
+  padding: 5px 10px;
+}
+.kb nav a,
+.kb .share,
+.kb header button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.kb header {
+  gap: 6px;
+  min-height: 54px;
+}
+.kb header button,
+.kb .share,
+.kb h2 button,
+.kb .plus {
+  padding: 6px 8px;
+}
+.kb .share {
+  border-radius: 5px;
+  background: #dce0e6;
+  color: #172033;
+  margin-left: 8px;
+}
+.kb h2 {
+  gap: 4px;
+  color: #d2d4d8;
+  margin-bottom: 8px;
+}
+.kb h2 small {
+  font-size: 14px;
+  font-weight: 400;
+}
+.kb .tasks {
+  min-height: 0;
+  scrollbar-color: #858991 transparent;
+}
+.kb article .cardCover {
+  padding: 0;
+  border-radius: 0;
+}
+.kb article:hover {
+  outline: 2px solid #80b6ff;
+  outline-offset: -2px;
+}
+.kb article button:hover {
+  background: transparent;
+}
+.kb article input:checked {
+  background: #54d6ad;
+  border-color: #54d6ad;
+}
+.kb article input:checked::after {
+  content: "✓";
+  display: block;
+  color: #142322;
+  font: bold 12px/12px system-ui;
+}
+.cardTitle {
+  display: block;
+  padding-left: 22px;
+}
+.labels,
+.cardMeta,
+.cardMeta span,
+.cardMeta time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.labels:not(:empty) {
+  margin-bottom: 6px;
+}
+.labels .tag {
+  margin: 0;
+  width: 40px;
+  flex-shrink: 1;
+}
+.cardMeta {
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  font-size: 12px;
+  color: #babfc8;
+}
+.cardMeta:not(:empty) {
+  margin-top: 5px;
+}
+.kb .boardMenu {
+  inset: 92px 10px auto auto;
+  margin: 0;
+  background: #292b2f;
+  color: #d2d4d8;
+  border: 1px solid #ffffff1c;
+  border-radius: 10px;
+  padding: 10px;
+  width: min(355px, 95vw);
+  max-height: calc(100dvh - 108px);
+  overflow: auto;
+  scrollbar-width: thin;
+  box-shadow: 0 10px 28px #0006;
+  overflow-wrap: anywhere;
+}
+.boardMenu svg,
+.boardMenu i {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+}
+.kb .boardMenu > button,
+.boardMenu > a,
+.visibility {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 9px 12px;
+  gap: 14px;
+  font-weight: 500;
+  border-radius: 6px;
+}
+.boardMenu > a:hover {
+  background: #394354;
+}
+.boardMenu hr {
+  border: 0;
+  border-top: 1px solid #ffffff22;
+}
+.menuHeading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  height: 34px;
+  margin-bottom: 8px;
+}
+.menuHeading button {
+  position: absolute;
+  right: 0;
+}
+.menuHeading button:first-child {
+  left: 0;
+  right: auto;
+}
+.boardMenu input {
+  width: 100%;
+  height: 36px;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+.kb .swatches button {
+  height: 94px;
+  padding: 0;
+  align-items: end;
+  overflow: hidden;
+}
+.swatches button:hover,
+.swatches [aria-pressed="true"] {
+  outline: 2px solid #94c4ff;
+}
+.swatches span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: #0008;
+  color: white;
+  font-size: 12px;
+  padding: 5px;
+}
+@media (max-width: 620px) {
+  .kb nav a {
+    font-size: 0;
+    gap: 0;
+  }
+  .kb header h1 {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kb .share {
+    font-size: 0;
+    gap: 0;
+  }
+  .kb header > svg {
+    display: none;
+  }
+}
+@media print {
+  .kb,
+  .kb .lanes,
+  .kb .tasks,
+  .kb .lanes section {
+    display: block;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .kb nav,
+  .kb header > :not(h1),
+  .kb .plus,
+  .kb .more,
+  .kb .boardMenu {
+    display: none;
+  }
+  .kb article {
+    break-inside: avoid;
+  }
+  .kb * {
+    color: black !important;
+  }
 }

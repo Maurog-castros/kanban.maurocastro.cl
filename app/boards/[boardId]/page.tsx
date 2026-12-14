@@ -17,7 +17,7 @@ export default async function Page({
       [user, b.id],
     );
     return (
-      <Board key={boardId} slug={boardId} name={b.name} initial={b.lists} />
+      <Board key={boardId} slug={boardId} name={b.name} initial={b.lists} preferences={b.preferences} />
     );
   } finally {
     c.release();

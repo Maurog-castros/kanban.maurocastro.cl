@@ -1,3 +1,4 @@
+import { photos } from "@/lib/backgrounds";
 import { useRef } from "react";
 import Markdown from "react-markdown";
 import {
@@ -22,14 +23,7 @@ const menu = [
   ["Adjunto", "Añade archivos, enlaces y tarjetas", Paperclip],
   ["Campos personalizados", "Crear tus propios campos", PanelTop],
 ] as const;
-const photos = [
-  ["Ciudad nocturna", "1519501025264-65ba15a82390"],
-  ["Montañas al amanecer", "1470770841072-f978cf4d019e"],
-  ["Bosque", "1441974231531-c6227db76b6e"],
-  ["Mar y playa", "1507525428034-b723cf961d3e"],
-  ["Nieve y montañas", "1464822759023-fed622ff2c3b"],
-  ["Lago y paisaje", "1470252649378-9c29740c9fa8"],
-];
+
 export function coverStyle(d?: Detail) {
   if (!d) return;
   const layers = [];

@@ -1,4 +1,7 @@
 "use client";
+import { AlignLeft, Clock, SquareCheck, Columns3 } from "lucide-react";
+import { background } from "@/lib/backgrounds";
+import { BoardMenu, type Preferences } from "./menu";
 import Link from "next/link";
 import { Fragment, useEffect, useState, useRef } from "react";
 import type { Lane, Card } from "@/lib/board";
@@ -10,11 +13,14 @@ export default function Board({
   slug,
   name,
   initial,
+  preferences,
 }: {
   slug: string;
   name: string;
   initial: Lane[];
+  preferences: Preferences;
 }) {
+  const [palette, setPalette] = useState(preferences.palette);
   const [lists, set] = useState(initial),
     [query, search] = useState(""),
     [busy, pending] = useState(false),
@@ -101,9 +107,15 @@ export default function Board({
   const t = edit?.card,
     l = edit?.lane;
   return (
-    <main className="kb" aria-busy={busy}>
+    <main
+      className="kb"
+      style={{ background: background(palette) }}
+      aria-busy={busy}
+    >
       <nav>
-        <Link href="/boards">▥　Mi Kanban</Link>
+        <Link href="/boards">
+          <Columns3 size={20} /> Mi Kanban
+        </Link>
         <input
           type="search"
           placeholder="Buscar tarjetas"
@@ -114,9 +126,16 @@ export default function Board({
         <button onClick={() => show()}>＋ Lista</button>
       </nav>
       <header>
-        <Link href="/boards">‹ Tableros</Link>
         <h1>{name}</h1>
-        <small role="status">{busy ? "Guardando…" : error || "Privado"}</small>
+        <small role="status">{busy ? "Guardando…" : error}</small>
+        <BoardMenu
+          slug={slug}
+          name={name}
+          lists={lists}
+          preferences={preferences}
+          palette={palette}
+          onChange={setPalette}
+        />
       </header>
       <div className="lanes">
         {lists.map((lane, i) => (
@@ -133,7 +152,10 @@ export default function Board({
             }}
             onDragOver={(e) => {
               e.preventDefault();
-              if (drag.current?.card && !(e.target as Element).closest("article"))
+              if (
+                drag.current?.card &&
+                !(e.target as Element).closest("article")
+              )
                 cardTarget(lane.id, lane.cards.length);
             }}
             onDrop={(e) => {
@@ -167,7 +189,12 @@ export default function Board({
               }}
               onDrop={(e) => {
                 e.stopPropagation();
-                drop(dragOver?.list === lane.id ? dragOver.index : lane.cards.length, lane.id);
+                drop(
+                  dragOver?.list === lane.id
+                    ? dragOver.index
+                    : lane.cards.length,
+                  lane.id,
+                );
               }}
             >
               {lane.cards.map(
@@ -204,7 +231,8 @@ export default function Board({
                           drag.current = {
                             id: card.id,
                             card: true,
-                            height: e.currentTarget.getBoundingClientRect().height,
+                            height:
+                              e.currentTarget.getBoundingClientRect().height,
                           };
                           setDragOver({
                             list: lane.id,
@@ -231,65 +259,71 @@ export default function Board({
                           setDragOver(null);
                         }}
                       >
-                      <input
-                        type="checkbox"
-                        aria-label={"Completar " + card.title}
-                        checked={card.completed}
-                        onChange={() =>
-                          submit({
-                            type: "save",
-                            list: lane.id,
-                            card: { ...card, completed: !card.completed },
-                          })
-                        }
-                      />
-                      <button onClick={() => show(lane, card)}>
                         {!card.detail?.full && coverStyle(card.detail) && (
-                          <span
+                          <button
+                            aria-label={"Abrir portada de " + card.title}
+                            onClick={() => show(lane, card)}
+                            className="cardCover"
                             style={{
                               display: "block",
-                              borderRadius: 5,
-                              height: card.detail?.image ? 90 : 30,
+                              height: card.detail?.image ? 100 : 24,
                               background: coverStyle(card.detail),
-                              marginBottom: 6,
                             }}
                           />
                         )}
-                        {!card.completed &&
-                          card.due &&
-                          card.detail?.reminder != null &&
-                          card.detail.reminder >= 0 &&
-                          Date.parse(
-                            card.due + "T" + (card.detail.time || "23:59"),
-                          ) -
-                            card.detail.reminder * 60000 <=
-                            now && (
-                            <small>
-                              🔔 Recordatorio · {card.due} {card.detail.time}
-                            </small>
-                          )}
-                        {card.detail?.labels.map((i) => (
-                          <i
-                            style={{
-                              background: coverStyle({
-                                ...card.detail!,
-                                cover: i,
-                                image: "",
-                              }),
-                            }}
-                            key={i}
-                            className={"tag tag" + i}
-                          />
-                        ))}
-                        {card.title}
-                        {card.detail?.checks.map((g, i) => (
-                          <small key={i}>
-                            ☑ {g.items.filter((x) => x.done).length}/
-                            {g.items.length}
-                          </small>
-                        ))}
-                        {(card.due || card.description) && (
-                          <small>
+                        <input
+                          style={{
+                            top:
+                              10 +
+                              (card.detail?.labels.length ? 14 : 0) +
+                              (!card.detail?.full && coverStyle(card.detail)
+                                ? card.detail?.image
+                                  ? 100
+                                  : 24
+                                : 0),
+                          }}
+                          type="checkbox"
+                          aria-label={"Completar " + card.title}
+                          checked={card.completed}
+                          onChange={() =>
+                            submit({
+                              type: "save",
+                              list: lane.id,
+                              card: { ...card, completed: !card.completed },
+                            })
+                          }
+                        />
+                        <button onClick={() => show(lane, card)}>
+                          <span className="labels">
+                            {card.detail?.labels.map((i) => (
+                              <i
+                                style={{
+                                  background: coverStyle({
+                                    ...card.detail!,
+                                    cover: i,
+                                    image: "",
+                                  }),
+                                }}
+                                key={i}
+                                className={"tag tag" + i}
+                              />
+                            ))}
+                          </span>
+                          <span className="cardTitle">{card.title}</span>
+                          {!card.completed &&
+                            card.due &&
+                            card.detail?.reminder != null &&
+                            card.detail.reminder >= 0 &&
+                            Date.parse(
+                              card.due + "T" + (card.detail.time || "23:59"),
+                            ) -
+                              card.detail.reminder * 60000 <=
+                              now && (
+                              <small>
+                                🔔 Recordatorio · {card.due} {card.detail.time}
+                              </small>
+                            )}
+                          <span className="cardMeta">
                             {card.due && (
                               <time
                                 className={
@@ -300,13 +334,31 @@ export default function Board({
                                     : ""
                                 }
                               >
-                                ◷ {card.due.split("-").reverse().join("/")}
+                                <Clock size={14} />
+                                {new Date(
+                                  card.due + "T12:00",
+                                ).toLocaleDateString("es-CL", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                })}
                               </time>
-                            )}{" "}
-                            {card.description && "☰"}
-                          </small>
-                        )}
-                      </button>
+                            )}
+                            {card.description && (
+                              <AlignLeft
+                                size={15}
+                                aria-label="Con descripción"
+                              />
+                            )}
+                            {card.detail?.checks.map((g, i) => (
+                              <span key={i} title={g.name}>
+                                <SquareCheck size={14} />
+                                {g.items.filter((x) => x.done).length}/
+                                {g.items.length}
+                              </span>
+                            ))}
+                          </span>
+                        </button>
                       </article>
                     </Fragment>
                   ),

@@ -1,5 +1,6 @@
 "use client";
 
+import { background } from "@/lib/backgrounds";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { useMemo, useState } from "react";
@@ -36,7 +37,7 @@ function Icon({ name, size = 20 }: { name: "grid" | "home" | "template" | "searc
 
 function BoardCard({ board, onStar }: { board: Board; onStar: (id: string) => void }) {
   return (
-    <article className={`${styles.boardCard} ${styles[board.palette]}`}>
+    <article className={styles.boardCard} style={{background: background(board.palette,600)}}>
       <header>
         <h3><Link prefetch={false} className={styles.cardLink} href={`/boards/${board.id}`}>{board.name}</Link></h3>
         <button className={styles.starButton} type="button" onClick={() => onStar(board.id)} aria-label={board.starred ? `Quitar ${board.name} de favoritos` : `Marcar ${board.name} como favorito`} aria-pressed={board.starred}>

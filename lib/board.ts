@@ -43,7 +43,7 @@ export async function readBoard(
   lock = false,
 ) {
   const [[b]] = await c.execute<RowDataPacket[]>(
-    "SELECT b.id,b.name,m.role FROM boards b JOIN board_members m ON m.board_id=b.id AND m.user_id=? WHERE b.slug=? AND b.archived_at IS NULL" +
+    "SELECT b.id,b.name,b.background_value,b.visibility,b.description,EXISTS(SELECT 1 FROM board_stars s WHERE s.board_id=b.id AND s.user_id=m.user_id) starred,m.role FROM boards b JOIN board_members m ON m.board_id=b.id AND m.user_id=? WHERE b.slug=? AND b.archived_at IS NULL" +
       (lock ? " FOR UPDATE" : ""),
     [user, slug],
   );
@@ -69,6 +69,13 @@ export async function readBoard(
   return {
     id: b.id as number,
     name: String(b.name),
+    preferences: {
+      palette: String(b.background_value),
+      starred: Boolean(b.starred),
+      description: String(b.description || ""),
+      owner: b.role === "owner",
+      visibility: b.visibility === "workspace" ? "Espacio de trabajo" : "Privada",
+    },
     role: String(b.role) as "owner" | "editor" | "viewer",
     lists: [...lanes.values()],
   };
