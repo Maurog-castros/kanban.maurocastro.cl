@@ -9,10 +9,12 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@types/nodemailer": "^8.0.2",
     "lucide-react": "^1.91.0",
     "mysql2": "3.26.6",
     "next": "16.5.1",
     "next-auth": "4.24.15",
+    "nodemailer": "^10.6.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0"
