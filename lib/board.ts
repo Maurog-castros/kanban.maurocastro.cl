@@ -3,6 +3,13 @@ import { getDb } from "./db";
 import { redirect, notFound } from "next/navigation";
 import type { RowDataPacket, PoolConnection } from "mysql2/promise";
 export type Detail = {
+  start?: string;
+  reminder?: number;
+  fields?: { name: string; value: string }[];
+  captions?: Record<string, string>;
+  image?: string;
+  full?: boolean;
+  accessible?: boolean;
   labels: number[];
   cover: number;
   time: string;

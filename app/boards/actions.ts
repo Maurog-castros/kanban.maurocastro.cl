@@ -141,8 +141,27 @@ export async function change(slug: string, a: Change) {
           if (
             d.members.some((m) => !members.some((x) => x.user_id === m)) ||
             !Array.isArray(d.labels) ||
-            d.labels.some((i) => !Number.isInteger(i) || i < 0 || i > 5) ||
+            d.labels.some((i) => !Number.isInteger(i) || i < 0 || i > 9) ||
             typeof d.time !== "string" ||
+            d.cover < -1 ||
+            d.cover > 9 ||
+            (d.image &&
+              !/^(\/api\/files\/[a-f0-9-]{36}|https:\/\/images\.unsplash\.com\/photo-[\w-]+\?[\w=&-]+)$/.test(
+                d.image,
+              )) ||
+            (d.fields &&
+              (!Array.isArray(d.fields) ||
+                d.fields.some(
+                  (f) =>
+                    typeof f.name !== "string" || typeof f.value !== "string",
+                ))) ||
+            (d.captions &&
+              Object.values(d.captions).some((v) => typeof v !== "string")) ||
+            (d.start &&
+              (!/^\d{4}-\d\d-\d\d$/.test(d.start) ||
+                (t.due && d.start > t.due))) ||
+            (d.reminder != null &&
+              ![-1, 0, 10, 60, 1440].includes(d.reminder)) ||
             !Number.isInteger(d.cover) ||
             !Array.isArray(d.checks) ||
             d.checks.some(
@@ -155,7 +174,10 @@ export async function change(slug: string, a: Change) {
                 ),
             ) ||
             d.links.some(
-              (x) => typeof x !== "string" || !/^https?:\/\//i.test(x),
+              (x) =>
+                typeof x !== "string" ||
+                (!/^\/api\/files\/[a-f0-9-]{36}$/.test(x) &&
+                  !/^https?:\/\//i.test(x)),
             ) ||
             JSON.stringify(d).length > 50000
           )
@@ -240,16 +262,29 @@ export async function activity(slug: string, key: string) {
     if (!b.lists.some((l) => l.cards.some((t) => t.id === key)))
       throw Error("Tarjeta inexistente");
     const [events] = await c.execute<RowDataPacket[]>(
-      "SELECT a.id,a.message,a.comment,u.display_name,UNIX_TIMESTAMP(a.created_at) stamp FROM card_activity a JOIN users u ON u.id=a.user_id WHERE a.card_id=? ORDER BY a.id DESC LIMIT 100",
+      "SELECT a.user_id,u.avatar_url,a.id,a.message,a.comment,u.display_name,UNIX_TIMESTAMP(a.created_at) stamp FROM card_activity a JOIN users u ON u.id=a.user_id WHERE a.card_id=? ORDER BY a.id DESC",
       [key],
     );
     const [members] = await c.execute<RowDataPacket[]>(
-      "SELECT u.id,u.display_name FROM users u JOIN board_members m ON m.user_id=u.id WHERE m.board_id=?",
+      "SELECT u.id,u.avatar_url,u.display_name FROM users u JOIN board_members m ON m.user_id=u.id WHERE m.board_id=?",
       [b.id],
+    );
+    const [reactions] = await c.execute<RowDataPacket[]>(
+      "SELECT r.activity_id,r.emoji,COUNT(*) total,MAX(r.user_id=?) mine FROM card_reactions r JOIN card_activity a ON a.id=r.activity_id WHERE a.card_id=? GROUP BY r.activity_id,r.emoji",
+      [user, key],
     );
     return {
       events: events.map((x) => ({
         id: Number(x.id),
+        avatar: String(x.avatar_url || ""),
+        mine: x.user_id === user,
+        reactions: reactions
+          .filter((r) => r.activity_id === x.id)
+          .map((r) => ({
+            emoji: String(r.emoji),
+            count: Number(r.total),
+            mine: !!r.mine,
+          })),
         text: String(x.message),
         comment: !!x.comment,
         name: String(x.display_name),
@@ -257,9 +292,87 @@ export async function activity(slug: string, key: string) {
       })),
       members: members.map((x) => ({
         id: Number(x.id),
+        avatar: String(x.avatar_url || ""),
         name: String(x.display_name),
       })),
     };
+  } finally {
+    c.release();
+  }
+}
+export async function commentAction(
+  slug: string,
+  key: string,
+  id: number,
+  action: "edit" | "delete" | "react",
+  value: string,
+) {
+  const user = await owner(),
+    c = await getDb().getConnection();
+  try {
+    await c.beginTransaction();
+    const b = await readBoard(c, user, slug, true);
+    if (!b.lists.some((l) => l.cards.some((t) => t.id === key))) throw Error();
+    const [[a]] = await c.execute<RowDataPacket[]>(
+      "SELECT user_id FROM card_activity WHERE id=? AND card_id=? AND comment=1 FOR UPDATE",
+      [id, key],
+    );
+    if (!a) throw Error();
+    if (action === "react") {
+      const args = [id, user, title(value, 16)];
+      const [rows] = await c.execute<RowDataPacket[]>(
+        "SELECT 1 FROM card_reactions WHERE activity_id=? AND user_id=? AND emoji=?",
+        args,
+      );
+      await c.execute(
+        rows.length
+          ? "DELETE FROM card_reactions WHERE activity_id=? AND user_id=? AND emoji=?"
+          : "INSERT INTO card_reactions(activity_id,user_id,emoji) VALUES(?,?,?)",
+        args,
+      );
+    } else if (a.user_id === user) {
+      if (action === "edit")
+        await c.execute("UPDATE card_activity SET message=? WHERE id=?", [
+          title(value, 4000),
+          id,
+        ]);
+      if (action === "delete")
+        await c.execute("DELETE FROM card_activity WHERE id=?", [id]);
+    } else throw Error();
+    await c.commit();
+  } catch (e) {
+    await c.rollback();
+    throw e;
+  } finally {
+    c.release();
+  }
+  return activity(slug, key);
+}
+export async function upload(slug: string, key: string, data: FormData) {
+  const user = await owner(),
+    file = data.get("file");
+  if (!(file instanceof File) || !file.size || file.size > 850000)
+    throw Error();
+  const buf = Buffer.from(await file.arrayBuffer()),
+    sig = buf.toString("hex", 0, 8);
+  const mime = sig.startsWith("ffd8ff")
+    ? "image/jpeg"
+    : sig === "89504e470d0a1a0a"
+      ? "image/png"
+      : buf.toString("ascii", 0, 4) === "RIFF" &&
+          buf.toString("ascii", 8, 12) === "WEBP"
+        ? "image/webp"
+        : "application/octet-stream";
+  const c = await getDb().getConnection(),
+    id = randomUUID();
+  try {
+    const b = await readBoard(c, user, slug);
+    if (!b.lists.some((l) => l.cards.some((t) => t.id === key))) throw Error();
+    await c.execute(
+      "INSERT INTO card_files(id,card_id,filename,mime,content) VALUES(?,?,?,?,?)",
+      [id, key, file.name.slice(0, 255), mime, buf],
+    );
+    return { url: "/api/files/" + id, image: mime.startsWith("image") };
   } finally {
     c.release();
   }

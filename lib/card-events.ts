@@ -1,5 +1,16 @@
 import type { Card, Detail } from "./board";
-const colors = ["verde", "amarillo", "rojo", "violeta", "azul", "rosa"];
+const colors = [
+  "verde",
+  "amarillo",
+  "rojo",
+  "violeta",
+  "azul",
+  "rosa",
+  "naranja",
+  "turquesa",
+  "lima",
+  "gris",
+];
 const empty: Detail = {
   labels: [],
   members: [],
@@ -37,7 +48,20 @@ export function cardEvents(
         ? "estableció el vencimiento para el " + date(after, b)
         : "quitó el vencimiento",
     );
-  if (a.cover !== b.cover)
+  for (const [key, label] of [
+    ["start", "el inicio"],
+    ["reminder", "el recordatorio"],
+    ["fields", "los campos personalizados"],
+    ["full", "el tamaño de portada"],
+    ["accessible", "el patrón de colores"],
+  ] as const)
+    if (JSON.stringify(a[key]) !== JSON.stringify(b[key]))
+      events.push("actualizó " + label);
+  if (a.image !== b.image)
+    events.push(
+      b.image ? "añadió una imagen de portada" : "quitó la imagen de portada",
+    );
+  else if (a.cover !== b.cover)
     events.push(
       b.cover < 0
         ? "quitó la portada"
@@ -51,7 +75,11 @@ export function cardEvents(
   }
   diff(a.labels, b.labels, (i) => "la etiqueta " + colors[i]);
   diff(a.members, b.members, (i) => "a " + (names.get(i) ?? "un miembro"));
-  diff(a.links, b.links, (url) => "un enlace a " + new URL(url).hostname);
+  diff(a.links, b.links, (url) =>
+    url.startsWith("/")
+      ? "el archivo " + (b.captions?.[url] || a.captions?.[url] || "adjunto")
+      : "un enlace a " + new URL(url).hostname,
+  );
   const remaining = [...a.checks];
   for (const group of b.checks) {
     const index = remaining.findIndex((x) => x.name === group.name);
