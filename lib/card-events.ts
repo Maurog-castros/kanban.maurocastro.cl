@@ -57,7 +57,7 @@ export function cardEvents(
   ] as const)
     if (JSON.stringify(a[key]) !== JSON.stringify(b[key]))
       events.push("actualizó " + label);
-  if (a.image !== b.image)
+  if ((a.image || "") !== (b.image || ""))
     events.push(
       b.image ? "añadió una imagen de portada" : "quitó la imagen de portada",
     );

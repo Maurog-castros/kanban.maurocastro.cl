@@ -182,6 +182,18 @@ export async function change(slug: string, a: Change) {
             JSON.stringify(d).length > 50000
           )
             throw Error("Datos inválidos");
+          const previous = old.cards.find((x) => x.id === t.id)?.detail;
+          for (const url of previous?.links ?? []) {
+            if (
+              url.startsWith("/api/files/") &&
+              !d.links.includes(url) &&
+              d.image !== url
+            )
+              await run("DELETE FROM card_files WHERE id=? AND card_id=?", [
+                url.slice(11),
+                t.id,
+              ]);
+          }
           await run(
             "INSERT INTO card_detail(card_id,data) VALUES(?,?) ON DUPLICATE KEY UPDATE data=VALUES(data)",
             [t.id, JSON.stringify(d)],
@@ -273,7 +285,25 @@ export async function activity(slug: string, key: string) {
       "SELECT r.activity_id,r.emoji,COUNT(*) total,MAX(r.user_id=?) mine FROM card_reactions r JOIN card_activity a ON a.id=r.activity_id WHERE a.card_id=? GROUP BY r.activity_id,r.emoji",
       [user, key],
     );
+    await c.execute(
+      "INSERT INTO card_visits(user_id,card_id) VALUES(?,?) ON DUPLICATE KEY UPDATE viewed=CURRENT_TIMESTAMP",
+      [user, key],
+    );
+    const [recent] = await c.execute<RowDataPacket[]>(
+      `SELECT b.name board,b.slug,t.id,t.title COLLATE utf8mb4_unicode_ci AS title,UNIX_TIMESTAMP(v.viewed) stamp FROM card_visits v JOIN cards t ON t.id=v.card_id JOIN board_lists l ON t.list_id=l.id JOIN boards b ON l.board_id=b.id WHERE v.user_id=? AND b.owner_id=? AND t.id<>? AND t.archived_at IS NULL AND l.archived_at IS NULL AND b.archived_at IS NULL
+    UNION ALL SELECT b.name,b.slug,NULL,b.name,UNIX_TIMESTAMP(v.last_viewed_at) FROM board_visits v JOIN boards b ON v.board_id=b.id WHERE v.user_id=? AND b.owner_id=? AND b.archived_at IS NULL ORDER BY stamp DESC LIMIT 20`,
+      [user, user, key, user, user],
+    );
     return {
+      recent: recent.map((r) => ({
+        title: String(r.title),
+        board: String(r.board),
+        href:
+          "/boards/" +
+          encodeURIComponent(r.slug) +
+          (r.id ? "?card=" + r.id : ""),
+        stamp: Number(r.stamp) * 1000,
+      })),
       events: events.map((x) => ({
         id: Number(x.id),
         avatar: String(x.avatar_url || ""),
@@ -368,6 +398,10 @@ export async function upload(slug: string, key: string, data: FormData) {
   try {
     const b = await readBoard(c, user, slug);
     if (!b.lists.some((l) => l.cards.some((t) => t.id === key))) throw Error();
+    await c.execute(
+      "DELETE f FROM card_files f LEFT JOIN card_detail d ON f.card_id=d.card_id WHERE f.card_id=? AND f.created_at<NOW()-INTERVAL 1 DAY AND (d.data IS NULL OR LOCATE(f.id,d.data)=0)",
+      [key],
+    );
     await c.execute(
       "INSERT INTO card_files(id,card_id,filename,mime,content) VALUES(?,?,?,?,?)",
       [id, key, file.name.slice(0, 255), mime, buf],
