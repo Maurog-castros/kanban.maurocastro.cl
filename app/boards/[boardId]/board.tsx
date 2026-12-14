@@ -131,8 +131,22 @@ export default function Board({
               drag.current = null;
               setDragOver(null);
             }}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => drop(i)}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (drag.current?.card && !(e.target as Element).closest("article"))
+                cardTarget(lane.id, lane.cards.length);
+            }}
+            onDrop={(e) => {
+              if (drag.current?.card) {
+                e.stopPropagation();
+                drop(
+                  dragOver?.list === lane.id
+                    ? dragOver.index
+                    : lane.cards.length,
+                  lane.id,
+                );
+              } else drop(i);
+            }}
           >
             <h2>
               <button onClick={() => show(lane)}>{lane.title}</button>
@@ -309,7 +323,15 @@ export default function Board({
             </div>
             <button
               className="plus"
-              onDrop={() => drop(lane.cards.length, lane.id)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                cardTarget(lane.id, lane.cards.length);
+              }}
+              onDrop={(e) => {
+                e.stopPropagation();
+                drop(lane.cards.length, lane.id);
+              }}
               onClick={() => add(lane)}
             >
               ＋ Añade una tarjeta
