@@ -1,4 +1,5 @@
 "use server";
+import { cardEvents } from "@/lib/card-events";
 import { owner, readBoard, type Card } from "@/lib/board";
 import { getDb } from "@/lib/db";
 import { randomUUID, randomBytes } from "node:crypto";
@@ -99,7 +100,10 @@ export async function change(slug: string, a: Change) {
           "INSERT INTO cards(title,description,due_date,completed,id,list_id,position) VALUES(?,?,?,?,?,?,?)",
           [...values, key, a.list, cards.length],
         );
-        await log(key, "creó esta tarjeta");
+        await log(
+          key,
+          "añadió esta tarjeta a " + lists.find((l) => l.id === a.list)!.title,
+        );
       } else if (cards.some((x) => x.id === t.id)) {
         await run(
           "UPDATE cards SET title=?,description=?,due_date=?,completed=? WHERE id=?",
@@ -126,12 +130,14 @@ export async function change(slug: string, a: Change) {
           for (const [i, key] of ids.entries())
             await run("UPDATE cards SET position=? WHERE id=?", [i, key]);
         }
+        const names = new Map<number, string>();
         if (a.detailSave && t.detail) {
           const d = t.detail;
           const [members] = await c.execute<RowDataPacket[]>(
-            "SELECT user_id FROM board_members WHERE board_id=?",
+            "SELECT m.user_id,u.display_name FROM board_members m JOIN users u ON u.id=m.user_id WHERE m.board_id=?",
             [id],
           );
+          for (const m of members) names.set(m.user_id, m.display_name);
           if (
             d.members.some((m) => !members.some((x) => x.user_id === m)) ||
             !Array.isArray(d.labels) ||
@@ -161,13 +167,22 @@ export async function change(slug: string, a: Change) {
         }
         if (a.comment?.trim()) await log(t.id, title(a.comment, 4000), true);
         const prev = old.cards.find((x) => x.id === t.id)!;
-        if (prev.completed !== t.completed)
-          await log(
-            t.id,
-            t.completed ? "completó la tarjeta" : "reabrió la tarjeta",
+        const events = cardEvents(
+          prev,
+          { ...t, detail: a.detailSave ? t.detail : prev.detail },
+          names,
+        );
+        if (
+          a.position !== undefined &&
+          old.id === a.list &&
+          old.cards.indexOf(prev) !== a.position
+        )
+          events.push("cambió la posición a " + (a.position + 1));
+        if (events.length)
+          await c.query(
+            "INSERT INTO card_activity(card_id,user_id,message) VALUES ?",
+            [events.map((msg) => [t.id, user, msg.slice(0, 3000)])],
           );
-        else if (!a.comment && old.id === a.list)
-          await log(t.id, "actualizó la tarjeta");
       } else throw Error("Tarjeta inexistente");
     } else if (a.type === "archive") {
       if (cards.some((x) => x.id === a.id))
