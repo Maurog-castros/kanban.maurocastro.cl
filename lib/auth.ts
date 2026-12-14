@@ -39,21 +39,26 @@ export const authOptions: NextAuthOptions = {
 
       const email = googleProfile.email.toLowerCase();
       const allowedEmails = getAllowedGoogleEmails();
+      const [[invitation]] = await getDb().execute<
+        import("mysql2/promise").RowDataPacket[]
+      >(
+        "SELECT id FROM board_invitations WHERE email=? AND accepted_at IS NULL AND expires_at>NOW() LIMIT 1",
+        [email],
+      );
 
-      if (allowedEmails.size === 0 || !allowedEmails.has(email)) {
+      if (!allowedEmails.has(email) && !invitation) {
         return false;
       }
 
       await getDb().execute(
         `INSERT INTO users
           (google_subject, email, email_verified_at, display_name, avatar_url, role, last_login_at)
-         VALUES (?, ?, NOW(), ?, ?, 'owner', NOW())
+         VALUES (?, ?, NOW(), ?, ?, ?, NOW())
          ON DUPLICATE KEY UPDATE
           google_subject = VALUES(google_subject),
           email_verified_at = NOW(),
           display_name = VALUES(display_name),
           avatar_url = VALUES(avatar_url),
-          role = 'owner',
           status = 'active',
           last_login_at = NOW()`,
         [
@@ -61,6 +66,7 @@ export const authOptions: NextAuthOptions = {
           email,
           googleProfile.name ?? email,
           googleProfile.picture ?? null,
+          allowedEmails.has(email) ? "owner" : "member",
         ],
       );
 

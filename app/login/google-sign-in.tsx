@@ -3,12 +3,12 @@
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 
-export function GoogleSignIn({ configured }: { configured: boolean }) {
+export function GoogleSignIn({ configured, callbackUrl = "/boards" }: { configured: boolean; callbackUrl?: string }) {
   const [loading, setLoading] = useState(false);
 
   async function handleSignIn() {
     setLoading(true);
-    await signIn("google", { callbackUrl: "/boards" });
+    await signIn("google", { callbackUrl });
     setLoading(false);
   }
 

@@ -1,410 +1,317 @@
-# Mi Kanban 🚀
+# Mi Kanban
 
-> **Plataforma de gestión de trabajo colaborativo inspirada en Trello**
+Aplicación Kanban privada inspirada en los flujos de Trello. Está construida como un monolito web pequeño: Next.js sirve la interfaz, ejecuta la lógica de aplicación y accede directamente a MySQL. El objetivo actual es una experiencia rápida para un propietario único, dejando preparado el modelo relacional para colaboración humana y agentes.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.5.1-000.svg?style=flat&logo=next.js)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19.3.1-61DAFB.svg?style=flat&logo=react)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6.svg?style=flat&logo=typescript)](https://www.typescriptlang.org/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1.svg?style=flat&logo=mysql)](https://www.mysql.com/)
-[![NextAuth](https://img.shields.io/badge/NextAuth-4.24.15-3B82F6.svg?style=flat)](https://next-auth.js.org/)
+- Producción: <https://kanban.maurocastro.cl>
+- Demo: <https://kanban.maurocastro.cl/boards/demo-lanzamiento-saas>
+- Runtime: Node.js 20
+- Idioma de interfaz y documentación: español
 
----
+## Estado funcional
 
-## 📋 Descripción
+Implementado:
 
-**Mi Kanban** es una aplicación web moderna de gestión de proyectos con enfoque en colaboración entre humanos e IA. Permite organizar tareas en tableros personalizables, gestionar miembros y seguir el progreso de proyectos complejos.
+- Google OAuth con allowlist de correos.
+- Dashboard, favoritos, actividad reciente y creación de tableros.
+- Creación, edición, ordenamiento y archivo lógico de listas y tarjetas.
+- Drag and drop entre listas con previsualización del destino.
+- Markdown, fechas, recordatorios, etiquetas, miembros y campos personalizados.
+- Checklists, portadas, adjuntos privados y enlaces externos.
+- Comentarios, reacciones e historial automático de cambios.
+- Invitaciones por enlace con vencimiento, aceptación mediante Google y roles editor/lector.
+- Build standalone y despliegue automático a cPanel por FTPS.
 
-### ✨ Características Principales
+Límites actuales:
 
-- 🔐 **Autenticación con Google OAuth** - Acceso seguro mediante cuentas de Google
-- 🎨 **Diseño Profesional** - UI/UX moderna con diseño responsive y accesible
-- 📊 **Dashboard de Tableros** - Vista central con tarjetas de proyectos
-- ⭐ **Sistema de Favoritos** - Marcar tableros importantes
-- 🔍 **Búsqueda en Tiempo Real** - Filtrado instantáneo de tableros
-- 🎯 **Paletas de Colores** - Personalización visual por tablero
-- 📱 **Responsive Design** - Experiencia óptima en móvil, tablet y escritorio
-- 🌐 **Multi-usuario** - Gestión de roles y permisos (Owner, Admin, Member)
-- 🗄️ **Persistencia MySQL** - Base de datos relacional con esquema normalizado
+- La autorización efectiva sigue siendo `owner_id`; los roles multiusuario existen en el esquema, pero aún no gobiernan todas las operaciones.
+- No hay colaboración en tiempo real, notificaciones, restauración desde archivo ni ejecución automática de agentes.
+- El drag and drop usa eventos HTML nativos. Existe un selector alternativo para mover tarjetas, pero el soporte táctil/teclado puede mejorar.
+- No existe suite automatizada. La barrera actual es ESLint + TypeScript durante `next build`.
 
----
+## Stack
 
-## 🏗️ Arquitectura Técnica
+| Área | Tecnología | Decisión |
+|---|---|---|
+| Lenguaje | TypeScript 5.9, modo `strict` | Un lenguaje para UI y servidor |
+| Framework | Next.js 16.5, App Router | Server Components, Route Handlers y Server Actions |
+| UI | React 19.3 | Estado local solo en superficies interactivas |
+| Estilos | CSS global + CSS Modules | Sin framework CSS ni sistema externo de componentes |
+| Iconos | Lucide React | Iconografía SVG consistente |
+| Markdown | react-markdown | Render declarativo de descripciones |
+| Persistencia | MySQL 8 + mysql2/promise | SQL explícito, transacciones e integridad referencial |
+| Autenticación | NextAuth 4, Google, JWT | No se almacenan contraseñas locales |
+| Calidad | ESLint 9 + TypeScript | Lint y build bloquean el despliegue |
+| Hosting | Next standalone + cPanel | Artefacto Node desplegado por FTPS |
 
-### Stack Tecnológico
+No hay ORM, gestor de estado global ni REST genérico. Es intencional: el dominio aún es pequeño y las Server Actions mantienen las mutaciones cerca de sus invariantes y transacciones.
 
-| Capa | Tecnología | Versión |
-|------|------------|---------|
-| **Frontend** | Next.js 16 (App Router) | 16.5.1 |
-| **UI Framework** | React 19 | 19.3.1 |
-| **Lenguaje** | TypeScript | 5.9 |
-| **Estilos** | CSS Modules + Custom Properties | Nativo |
-| **Backend** | Next.js API Routes | 16.5.1 |
-| **Base de Datos** | MySQL 8.0 | 3.26.6 (mysql2) |
-| **Autenticación** | NextAuth.js | 4.24.15 |
-| **Validación** | ESLint | 9.x |
+## Arquitectura
 
-### Patrones de Diseño
-
-- **Server Components** - Rendimiento optimizado con renderizado en servidor
-- **Client Components** - Interactividad donde es necesaria
-- **CSS Modules** - Scoped styling sin conflictos
-- **Design Tokens** - Sistema de diseño con variables CSS
-- **JWT Strategy** - Sessions sin cookies persistentes
-
----
-
-## 🗄️ Esquema de Base de Datos
-
-### Tablas Principales
-
-```sql
-┌─────────────────────┬────────────────────────────────────────────────────┐
-│ Tabla              │ Propósito                                          │
-├─────────────────────┼────────────────────────────────────────────────────┤
-│ users              │ Usuarios con OAuth Google                          │
-│ workspaces         │ Espacios de trabajo organizados                    │
-│ workspace_members  │ Relación usuario-espacio con roles                 │
-│ boards             │ Tableros Kanban con configuración visual           │
-│ board_members      │ Miembros del tablero (humanos/agentes)             │
-│ board_stars        │ Favoritos de usuarios                              │
-│ board_visits       │ Tracking de visitas/analytics                      │
-└─────────────────────┴────────────────────────────────────────────────────┘
+```text
+Navegador
+  ├─ Server Components ─── lectura inicial y autorización
+  ├─ Client Components ─── interacción, formularios y drag/drop
+  └─ Server Actions/Routes ─ transacciones y archivos privados
+                              │
+                              ▼
+                           MySQL 8
 ```
 
-### Relaciones Clave
+### Paradigmas
 
-- **Workspace → Boards**: 1:N (un espacio tiene múltiples tableros)
-- **User → Workspace Members**: N:M con roles (owner/admin/member)
-- **Board → Board Members**: N:M con roles (owner/editor/viewer)
-- **Board → Board Stars**: 1:N (favoritos por usuario)
+1. **Server-first**. Las páginas obtienen sesión y datos en servidor. Solo el tablero, detalle y dashboard necesitan `"use client"`.
+2. **Monolito modular**. UI, aplicación y persistencia comparten despliegue, separados por módulos y no por servicios de red artificiales.
+3. **Mutaciones transaccionales**. `app/boards/actions.ts` bloquea el tablero con `FOR UPDATE`, valida pertenencia, modifica posiciones, registra actividad y confirma todo en una transacción.
+4. **Estado canónico en servidor**. Después de una mutación, el servidor devuelve las listas completas y React reemplaza el estado local. El preview del drag no escribe hasta el `drop`.
+5. **Relacional + documento**. Entidades, pertenencia, orden y archivos usan tablas normalizadas; la configuración variable de una tarjeta vive en `card_detail.data` como JSON.
+6. **Soft delete**. Tableros, listas y tarjetas usan `archived_at`; archivar no elimina físicamente contenido.
+7. **Eventos derivados**. `lib/card-events.ts` compara estado anterior y posterior para crear entradas legibles en `card_activity`.
+8. **Seguridad por consulta**. Las lecturas de tablero y archivos incluyen propietario y estado activo; los adjuntos no tienen URL pública directa.
 
----
+### Flujo de escritura
 
-## 🚀 Instalación y Configuración
+```text
+Evento UI
+  → Server Action change(slug, command)
+  → owner() valida sesión y usuario activo
+  → BEGIN + readBoard(..., FOR UPDATE)
+  → validación de comando y pertenencia
+  → escritura de entidad, detalle y actividad
+  → compactación de posiciones
+  → COMMIT
+  → retorno del tablero actualizado
+  → React reemplaza estado local
+```
 
-### Prerrequisitos
+Los comandos actuales son `list`, `save`, `move` y `archive`. No escriba tablas del dominio directamente desde componentes nuevos: extienda esta frontera o extraiga un servicio de aplicación cuando su tamaño lo justifique.
 
-- Node.js 20.x o superior
-- MySQL 8.0+
-- Cuenta de Google con OAuth habilitado
-- Acceso FTPS para despliegue (cPanel)
+## Modelo de datos
 
-### Paso 1: Clonar el Repositorio
+Las migraciones viven en `database/migrations` y se aplican en orden.
+
+| Tabla | Responsabilidad |
+|---|---|
+| `users` | Identidad Google, perfil, rol global y estado |
+| `workspaces` | Contenedor propietario de tableros |
+| `workspace_members` | Membresía `owner/admin/member` |
+| `boards` | Slug, visibilidad, fondo, plantilla y archivo lógico |
+| `board_members` | Rol `owner/editor/viewer` y tipo `human/agent` |
+| `board_stars` | Favoritos y orden por usuario |
+| `board_visits` | Última visita y contador |
+| `board_lists` | Columnas ordenadas |
+| `cards` | Contenido principal, orden, vencimiento y completado |
+| `card_detail` | JSON con etiquetas, miembros, checklists, portada, enlaces y campos |
+| `card_activity` | Eventos y comentarios cronológicos |
+| `card_files` | Adjuntos binarios privados |
+| `card_reactions` | Reacciones a comentarios |
+| `card_visits` | Última visita de una tarjeta por usuario |
+
+```text
+users 1──N workspaces 1──N boards 1──N board_lists 1──N cards
+  │                           │                         │
+  ├──N workspace_members─────┘                         ├──1 card_detail
+  ├──N board_members────────boards                     ├──N card_activity
+  ├──N board_stars──────────boards                     ├──N card_files
+  ├──N board_visits─────────boards                     └──N card_visits
+  └──N card_reactions───────card_activity
+```
+
+### JSON de detalle
+
+```ts
+type Detail = {
+  start?: string;
+  reminder?: -1 | 0 | 10 | 60 | 1440;
+  fields?: { name: string; value: string }[];
+  captions?: Record<string, string>;
+  image?: string;
+  full?: boolean;
+  accessible?: boolean;
+  labels: number[];       // índices 0..9
+  cover: number;          // -1 o índice 0..9
+  time: string;
+  members: number[];      // user IDs del tablero
+  links: string[];
+  checks: {
+    name: string;
+    items: { text: string; done: boolean }[];
+  }[];
+};
+```
+
+Este JSON permite evolucionar detalles sin multiplicar tablas prematuramente. No debe contener secretos: la acción valida tipos, miembros, URLs, rangos y un máximo serializado de 50 KB.
+
+### Orden y concurrencia
+
+- `board_lists.position` ordena columnas.
+- `cards.position` ordena tarjetas dentro de su lista.
+- Mover o archivar compacta las posiciones a enteros consecutivos.
+- El lock del tablero serializa mutaciones concurrentes dentro del agregado.
+- Para tableros masivos convendrá migrar a claves fraccionarias y control de versión.
+
+## Estructura
+
+```text
+app/
+├── api/auth/[...nextauth]/   # Handler de NextAuth
+├── api/files/[id]/           # Descarga autorizada de adjuntos
+├── boards/
+│   ├── actions.ts            # Frontera transaccional
+│   ├── boards-dashboard.tsx  # Dashboard cliente
+│   └── [boardId]/
+│       ├── page.tsx          # Carga server-side
+│       ├── board.tsx         # Lienzo y drag/drop
+│       └── detail.tsx        # Detalle de tarjeta
+├── login/                    # Autenticación
+└── members|settings|templates/ # Superficies parciales
+lib/
+├── auth.ts                   # Google/NextAuth
+├── board.ts                  # Tipos, owner() y lectura del agregado
+├── card-events.ts            # Diferencias → actividad
+├── db.ts                     # Pool MySQL singleton
+└── session.ts                # Lectura segura de sesión
+database/
+├── migrations/001..007       # Esquema incremental
+└── setup.mjs                 # Bootstrap inicial
+.github/workflows/
+└── deploy-production.yml     # CI/CD
+app.js / server.mjs           # Entradas de cPanel
+```
+
+## Desarrollo local
+
+### Requisitos
+
+- Node.js 20.20 o compatible.
+- npm y MySQL 8 accesible.
+- Cliente OAuth de Google.
 
 ```bash
 git clone https://github.com/Maurog-castros/kanban.maurocastro.cl.git
 cd kanban.maurocastro.cl
-```
-
-### Paso 2: Instalar Dependencias
-
-```bash
 npm ci
-```
-
-### Paso 3: Configurar Variables de Entorno
-
-Copiar el archivo de ejemplo y completar con tus credenciales:
-
-```bash
 cp .env.example .env
 ```
 
-**Variables necesarias:**
+En PowerShell: `Copy-Item .env.example .env`.
+
+Variables requeridas:
 
 ```env
-# Base de Datos MySQL
-DBNAME=tu_base_de_datos
-DBUSER=usuario_mysql
-DBPASS=password_seguro
-IPDB=host_del_servidor
-
-# NextAuth
-NEXTAUTH_URL=https://tu-dominio.com
-NEXTAUTH_SECRET=genera_un_secreto_aleatorio
-
-# Google OAuth
-GOOGLE_CLIENT_ID=tu_client_id
-GOOGLE_CLIENT_SECRET=tu_client_secret
-
-# Control de Acceso
-ALLOWED_GOOGLE_EMAILS=usuario1@dominio.com,usuario2@dominio.com
+DBNAME=nombre_base
+DBUSER=usuario
+DBPASS=secreto
+IPDB=host_mysql
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=secreto_aleatorio_largo
+GOOGLE_CLIENT_ID=id_google
+GOOGLE_CLIENT_SECRET=secreto_google
+ALLOWED_GOOGLE_EMAILS=dev@example.com,otro@example.com
 ```
 
-> 💡 **Generar NEXTAUTH_SECRET**: `openssl rand -base64 32`
+`ALLOWED_GOOGLE_EMAILS` es una lista separada por comas. Una lista vacía deniega todos los accesos. Para desarrollo agregue `http://localhost:3000/api/auth/callback/google` como redirect URI autorizado.
 
-### Paso 4: Configurar OAuth de Google
-
-1. Ir a [Google Cloud Console](https://console.cloud.google.com/)
-2. Crear proyecto nuevo o seleccionar existente
-3. Habilitar **Google+ API**
-4. Crear credenciales OAuth 2.0
-5. Configurar URI de redirección: `https://tu-dominio.com/api/auth/callback/google`
-6. Copiar Client ID y Client Secret en `.env`
-
-### Paso 5: Ejecutar Migrations de Base de Datos
+### Base de datos
 
 ```bash
-# Conectar a MySQL y ejecutar scripts de migración
-mysql -u DBUSER -p DBNAME < database/migrations/001_create_users.sql
-mysql -u DBUSER -p DBNAME < database/migrations/002_create_board_dashboard.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/001_create_users.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/002_create_board_dashboard.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/003_board.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/004_card_detail.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/005_card_media.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/006_card_visits.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/007_board_invitations.sql
 ```
 
-### Paso 6: Iniciar Servidor de Desarrollo
+Después del primer login, `database/setup.mjs` puede crear el workspace y tableros iniciales:
 
 ```bash
-npm run dev
+node database/setup.mjs
 ```
 
-La aplicación estará disponible en `http://localhost:3000`
+`setup.mjs` no es un migrador general: solo inicializa datos cuando el propietario aún no tiene workspace.
 
----
-
-## 📂 Estructura del Proyecto
-
-```
-kanban.maurocastro.cl/
-├── app/                          # Next.js App Router
-│   ├── api/                      # API Routes
-│   │   └── auth/
-│   │       └── [...nextauth]/    # NextAuth catch-all handler
-│   ├── boards/                   # Dashboard de tableros
-│   │   ├── page.tsx              # Página principal de boards
-│   │   └── boards-dashboard.tsx  # Componente dashboard
-│   ├── login/                    # Página de autenticación
-│   │   ├── page.tsx              # Login UI
-│   │   └── google-sign-in.tsx    # Botón Google OAuth
-│   ├── layout.tsx                # Root layout
-│   └── globals.css               # Estilos globales
-├── app.js                        # Entry point para cPanel
-├── server.mjs                    # Standalone server wrapper
-├── database/                     # Scripts de base de datos
-│   └── migrations/
-│       ├── 001_create_users.sql
-│       └── 002_create_board_dashboard.sql
-├── lib/                          # Utilidades
-│   ├── auth.ts                   # NextAuth configuration
-│   ├── db.ts                     # MySQL connection pool
-│   └── session.ts                # Session helpers
-├── .github/
-│   └── workflows/
-│       └── deploy-production.yml # CI/CD pipeline FTPS
-├── .env.example                  # Plantilla de variables
-├── next.config.mjs               # Configuración Next.js
-├── package.json                  # Dependencias y scripts
-└── tsconfig.json                 # Configuración TypeScript
-```
-
----
-
-## 🎨 Sistema de Diseño
-
-### Paleta de Colores
-
-```css
---ink: #1e293b          /* Texto principal */
---blue: #2882f1         /* Acentos primarios */
---navy: #0f172a         /* Fondos oscuros */
---muted: #64748b        /* Texto secundario */
---line: #e2e8f0         /* Bordes y separadores */
---bg: #f8fafc           /* Fondo general */
-```
-
-### Paletas de Tableros
-
-- **Violet** - `linear-gradient(135deg, #7c3aed, #4c1d95)`
-- **Ocean** - `linear-gradient(135deg, #0ea5e9, #0c4a6e)`
-- **Sunset** - `linear-gradient(135deg, #fb923c, #7c2d12)`
-- **Mint** - `linear-gradient(135deg, #10b981, #064e3b)`
-
----
-
-## 🔄 Scripts Disponibles
+### Comandos
 
 ```bash
-# Desarrollo
-npm run dev          # Iniciar servidor de desarrollo (Next.js)
-
-# Producción
-npm run build        # Compilar para producción
-npm run start        # Iniciar servidor standalone (cPanel)
-npm run lint         # Validar código con ESLint
+npm run dev      # http://localhost:3000
+npm run lint     # ESLint
+npm run build    # TypeScript + build de producción
+npm run start    # requiere build standalone previo
 ```
 
----
+Antes de un PR ejecute `npm run lint` y `npm run build`.
 
-## 🌐 Despliegue
+## Convenciones
 
-### Producción en cPanel (FTPS)
+- Mantenga páginas como Server Components salvo que necesiten estado, efectos o eventos del navegador.
+- Autorice en servidor; ocultar controles no constituye seguridad.
+- Use parámetros SQL, nunca interpolación de entrada del usuario.
+- Envuelva escrituras de varias tablas en una transacción con rollback.
+- Mantenga `cards`, `card_detail` y `card_activity` consistentes en el mismo commit transaccional.
+- Archive con `archived_at`; no agregue borrado físico sin recuperación.
+- No guarde tokens, prompts sensibles ni credenciales en tarjetas o comentarios.
+- Si amplía `Detail`, actualice tipo, validación, eventos y este README.
+- Numere nuevas migraciones incrementalmente y hágalas idempotentes cuando sea viable.
+- Preserve Node 20 y el output standalone.
 
-El proyecto incluye un workflow de GitHub Actions para despliegue automático:
+## Seguridad
 
-**.github/workflows/deploy-production.yml**
+- Google OAuth y sesión JWT de NextAuth.
+- Correo verificado y allowlist obligatoria.
+- `owner()` exige sesión y usuario activo.
+- Consultas del dominio restringidas actualmente por `boards.owner_id`.
+- Adjuntos autorizados contra tablero, lista y tarjeta activos.
+- Archivos con `private, no-store`, `nosniff` y CSP sandbox.
+- Upload máximo de 850 KB; JPG, PNG y WebP pueden ser portada.
+- `.env`, logs, builds y artefactos TypeScript no entran a Git.
+- CI elimina `.env*` antes del despliegue.
 
-#### Requisitos de Configuración
+El esquema de roles no equivale a autorización multiusuario terminada. Antes de habilitar invitados, centralice políticas de membresía y rol.
 
-1. **Secrets de GitHub** (Repository Settings → Secrets and variables):
+## Despliegue
 
-```
-FTPS_SERVER=ftps://tu-servidor.com
-FTPS_USERNAME=usuario_ftp
-FTPS_PASSWORD=password_ftp
-FTPS_SERVER_DIR=/ruta/destino
-```
+Cada push a `main` ejecuta `.github/workflows/deploy-production.yml`:
 
-2. **Build Configuration**:
+1. Checkout exacto del commit.
+2. Node.js 20.20.2 y `npm ci`.
+3. Lint y build standalone.
+4. Empaquetado de servidor y assets.
+5. Exclusión verificada de archivos de entorno.
+6. Escritura de `deploy-revision.txt` y señal de reinicio.
+7. Sincronización FTPS a cPanel.
 
-```javascript
-// next.config.mjs
-const nextConfig = {
-  output: "standalone",  // Genera servidor optimizado
-};
-```
+Secrets del environment `production`:
 
-#### Proceso de Despliegue
-
-```mermaid
-graph LR
-    A[Push a main] --> B[GitHub Actions]
-    B --> C[Install Dependencies]
-    C --> D[Run Lint]
-    D --> E[Build Standalone]
-    E --> F[Package Files]
-    F --> G[Upload via FTPS]
-    G --> H[Deploy Complete]
-```
-
-#### Estructura de Despliegue
-
-```
-deploy/
-├── .next/
-│   └── standalone/     # Next.js server optimizado
-├── public/             # Archivos estáticos
-├── server.mjs          # Entry point cPanel
-├── app.js              # Wrapper de errores
-└── .next/static/       # Assets compilados
+```text
+FTPS_SERVER
+FTPS_USERNAME
+FTPS_PASSWORD
+FTPS_SERVER_DIR
 ```
 
-> ⚠️ **Nota**: El build genera `output/standalone` que incluye solo lo necesario para ejecutar la app, reduciendo tamaño de imagen Docker o servidor.
+El workflow admite `dry_run` manual y no usa limpieza destructiva. `server.mjs` importa el `server.js` generado por Next.js; `app.js` es el wrapper esperado por cPanel. No los elimine.
 
----
+## Diagnóstico
 
-## 🔐 Seguridad
+| Síntoma | Comprobación |
+|---|---|
+| Redirección continua a `/login` | `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, cookie y correo permitido |
+| `AccessDenied` | correo verificado y presente en `ALLOWED_GOOGLE_EMAILS` |
+| `Missing required database setting` | `IPDB`, `DBUSER`, `DBPASS`, `DBNAME` |
+| Tablero 404 | propietario, slug y `archived_at IS NULL` |
+| Adjunto 404 | sesión, propietario y entidades activas |
+| Orden inconsistente | posiciones y uso de `change()` |
+| Producción no cambia | GitHub Actions, `deploy-revision.txt` y reinicio de cPanel |
 
-### Autenticación
+## Fuentes de verdad
 
-- **OAuth 2.0** con Google Provider
-- **JWT Strategy** sin cookies persistentes
-- **Email Whitelist** mediante `ALLOWED_GOOGLE_EMAILS`
-- **Server-side Validation** en cada request
+- `analisis.trello.md`: requerimientos de producto.
+- `database/migrations`: esquema.
+- `app/boards/actions.ts`: mutaciones.
+- `lib/board.ts`: tipos y lectura del tablero.
+- `.github/workflows/deploy-production.yml`: despliegue.
 
-### Protección de Datos
+## Licencia
 
-- **UTF8MB4** charset para soporte Unicode completo
-- **Foreign Keys** con integridad referencial
-- **Indexed Columns** para consultas optimizadas
-- **Soft Deletes** con campos `archived_at`
-
-### Buenas Prácticas
-
-- Variables de entorno en `.env` (gitignored)
-- Secrets en GitHub Actions (encrypted)
-- HTTPS obligatorio en producción
-- Content Security Policy recomendado
-
----
-
-## 🧪 Pruebas
-
-### Validación de Build
-
-```bash
-npm run build
-```
-
-### Linting
-
-```bash
-npm run lint
-```
-
-### Verificar Migrations
-
-```bash
-# Revisar estructura de tablas
-mysql -u DBUSER -p DBNAME -e "SHOW TABLES;"
-```
-
----
-
-## 📈 Roadmap y Próximas Mejoras
-
-### Fase 1: Core Kanban (En Desarrollo)
-- [x] Autenticación Google OAuth
-- [x] Dashboard de tableros
-- [x] Diseño responsive
-- [ ] API routes para CRUD de tableros
-- [ ] Persistencia real de boards
-- [ ] Drag & drop de tarjetas
-
-### Fase 2: Gestión de Contenido
-- [ ] Crear/editar listas dentro de tableros
-- [ ] Crear/editar tarjetas (cards)
-- [ ] Drag & drop entre columnas
-- [ ] Etiquetas y etiquetas de color
-- [ ] Adjuntos y archivos
-
-### Fase 3: Colaboración
-- [ ] Invitar miembros a tableros
-- [ ] Comentarios en tarjetas
-- [ ] Notificaciones en tiempo real
-- [ ] Actividad y historial de cambios
-
-### Fase 4: Agentes IA
-- [ ] Integración con agentes externos
-- [ ] Automatizaciones inteligentes
-- [ ] Sugerencias contextuales
-- [ ] Análisis de productividad
-
-### Fase 5: Polish & Performance
-- [ ] Optimización de imágenes
-- [ ] Lazy loading de componentes
-- [ ] PWA support
-- [ ] Analytics y métricas
-
----
-
-## 🤝 Contribuir
-
-1. Fork el repositorio
-2. Crea una rama para tu feature (`git checkout -b feature/AmazingFeature`)
-3. Commit tus cambios (`git commit -m 'Add some AmazingFeature'`)
-4. Push a la rama (`git push origin feature/AmazingFeature`)
-5. Abre un Pull Request
-
----
-
-## 📄 Licencia
-
-Este proyecto es privado. Todos los derechos reservados.
-
----
-
-## 📞 Soporte
-
-- **Issues**: [GitHub Issues](https://github.com/Maurog-castros/kanban.maurocastro.cl/issues)
-- **Email**: maurog.castros@gmail.com
-
----
-
-## 🙏 Agradecimientos
-
-- Inspirado en **Trello** para el flujo Kanban
-- **Next.js** team por el framework excepcional
-- **Vercel** por la infraestructura de despliegue
-- **Google OAuth** para autenticación segura
-
----
-
-**Hecho con ❤️ por [Mauro Castro](https://kanban.maurocastro.cl)**
+Repositorio privado. Todos los derechos reservados.

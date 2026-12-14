@@ -43,9 +43,9 @@ export async function star(slug: string, value: boolean) {
   const user = await owner();
   await getDb().execute(
     value
-      ? "INSERT IGNORE INTO board_stars(user_id,board_id) SELECT owner_id,id FROM boards WHERE owner_id=? AND slug=?"
-      : "DELETE s FROM board_stars s JOIN boards b ON b.id=s.board_id AND b.owner_id=s.user_id WHERE s.user_id=? AND b.slug=?",
-    [user, slug],
+      ? "INSERT IGNORE INTO board_stars(user_id,board_id) SELECT ?,b.id FROM boards b JOIN board_members m ON m.board_id=b.id AND m.user_id=? WHERE b.slug=?"
+      : "DELETE s FROM board_stars s JOIN boards b ON b.id=s.board_id JOIN board_members m ON m.board_id=b.id AND m.user_id=s.user_id WHERE s.user_id=? AND b.slug=?",
+    value ? [user, user, slug] : [user, slug],
   );
   revalidatePath("/boards");
 }
@@ -66,7 +66,8 @@ export async function change(slug: string, a: Change) {
     c = await getDb().getConnection();
   try {
     await c.beginTransaction();
-    const { lists, id } = await readBoard(c, user, slug, true);
+    const { lists, id, role } = await readBoard(c, user, slug, true);
+    if (role === "viewer") throw Error("Solo lectura");
     const run = (q: string, p: (string | number | null)[]) => c.execute(q, p);
     const cards = lists.flatMap((l) => l.cards);
     const has = (key: string) => lists.some((l) => l.id === key);
@@ -290,8 +291,8 @@ export async function activity(slug: string, key: string) {
       [user, key],
     );
     const [recent] = await c.execute<RowDataPacket[]>(
-      `SELECT b.name board,b.slug,t.id,t.title COLLATE utf8mb4_unicode_ci AS title,UNIX_TIMESTAMP(v.viewed) stamp FROM card_visits v JOIN cards t ON t.id=v.card_id JOIN board_lists l ON t.list_id=l.id JOIN boards b ON l.board_id=b.id WHERE v.user_id=? AND b.owner_id=? AND t.id<>? AND t.archived_at IS NULL AND l.archived_at IS NULL AND b.archived_at IS NULL
-    UNION ALL SELECT b.name,b.slug,NULL,b.name,UNIX_TIMESTAMP(v.last_viewed_at) FROM board_visits v JOIN boards b ON v.board_id=b.id WHERE v.user_id=? AND b.owner_id=? AND b.archived_at IS NULL ORDER BY stamp DESC LIMIT 20`,
+      `SELECT b.name board,b.slug,t.id,t.title COLLATE utf8mb4_unicode_ci AS title,UNIX_TIMESTAMP(v.viewed) stamp FROM card_visits v JOIN cards t ON t.id=v.card_id JOIN board_lists l ON t.list_id=l.id JOIN boards b ON l.board_id=b.id JOIN board_members m ON m.board_id=b.id AND m.user_id=? WHERE v.user_id=? AND t.id<>? AND t.archived_at IS NULL AND l.archived_at IS NULL AND b.archived_at IS NULL
+    UNION ALL SELECT b.name,b.slug,NULL,b.name,UNIX_TIMESTAMP(v.last_viewed_at) FROM board_visits v JOIN boards b ON v.board_id=b.id JOIN board_members m ON m.board_id=b.id AND m.user_id=? WHERE v.user_id=? AND b.archived_at IS NULL ORDER BY stamp DESC LIMIT 20`,
       [user, user, key, user, user],
     );
     return {
@@ -342,6 +343,7 @@ export async function commentAction(
   try {
     await c.beginTransaction();
     const b = await readBoard(c, user, slug, true);
+    if (b.role === "viewer") throw Error("Solo lectura");
     if (!b.lists.some((l) => l.cards.some((t) => t.id === key))) throw Error();
     const [[a]] = await c.execute<RowDataPacket[]>(
       "SELECT user_id FROM card_activity WHERE id=? AND card_id=? AND comment=1 FOR UPDATE",
@@ -397,6 +399,7 @@ export async function upload(slug: string, key: string, data: FormData) {
     id = randomUUID();
   try {
     const b = await readBoard(c, user, slug);
+    if (b.role === "viewer") throw Error("Solo lectura");
     if (!b.lists.some((l) => l.cards.some((t) => t.id === key))) throw Error();
     await c.execute(
       "DELETE f FROM card_files f LEFT JOIN card_detail d ON f.card_id=d.card_id WHERE f.card_id=? AND f.created_at<NOW()-INTERVAL 1 DAY AND (d.data IS NULL OR LOCATE(f.id,d.data)=0)",

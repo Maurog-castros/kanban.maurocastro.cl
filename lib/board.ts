@@ -43,7 +43,7 @@ export async function readBoard(
   lock = false,
 ) {
   const [[b]] = await c.execute<RowDataPacket[]>(
-    "SELECT id,name FROM boards WHERE owner_id=? AND slug=? AND archived_at IS NULL" +
+    "SELECT b.id,b.name,m.role FROM boards b JOIN board_members m ON m.board_id=b.id AND m.user_id=? WHERE b.slug=? AND b.archived_at IS NULL" +
       (lock ? " FOR UPDATE" : ""),
     [user, slug],
   );
@@ -69,6 +69,7 @@ export async function readBoard(
   return {
     id: b.id as number,
     name: String(b.name),
+    role: String(b.role) as "owner" | "editor" | "viewer",
     lists: [...lanes.values()],
   };
 }

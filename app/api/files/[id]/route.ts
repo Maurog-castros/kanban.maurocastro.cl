@@ -6,8 +6,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const [[f]] = await getDb().execute<RowDataPacket[]>(
-    "SELECT f.filename,f.content,f.mime FROM card_files f JOIN cards t ON t.id=f.card_id JOIN board_lists l ON t.list_id=l.id JOIN boards b ON b.id=l.board_id WHERE f.id=? AND b.owner_id=? AND b.archived_at IS NULL AND l.archived_at IS NULL AND t.archived_at IS NULL",
-    [(await params).id, await owner()],
+    "SELECT f.filename,f.content,f.mime FROM card_files f JOIN cards t ON t.id=f.card_id JOIN board_lists l ON t.list_id=l.id JOIN boards b ON b.id=l.board_id JOIN board_members m ON m.board_id=b.id AND m.user_id=? WHERE f.id=? AND b.archived_at IS NULL AND l.archived_at IS NULL AND t.archived_at IS NULL",
+    [await owner(), (await params).id],
   );
   if (!f) return new Response(null, { status: 404 });
   return new Response(f.content, {

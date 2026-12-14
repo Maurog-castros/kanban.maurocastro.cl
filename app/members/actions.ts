@@ -1,0 +1,29 @@
+"use server";
+import { owner } from "@/lib/board";
+import { getDb } from "@/lib/db";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { redirect } from "next/navigation";
+import type { RowDataPacket } from "mysql2/promise";
+
+export async function createInvitation(data: FormData) {
+  const user = await owner(), slug = String(data.get("board") || ""), email = String(data.get("email") || "").trim().toLowerCase();
+  const role = data.get("role") === "viewer" ? "viewer" : "editor";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) throw Error("Correo inválido");
+  const token = randomBytes(32).toString("hex"), hash = createHash("sha256").update(token).digest("hex"), c = await getDb().getConnection();
+  try {
+    await c.beginTransaction();
+    const [[board]] = await c.execute<RowDataPacket[]>("SELECT id FROM boards WHERE slug=? AND owner_id=? AND archived_at IS NULL FOR UPDATE", [slug, user]);
+    if (!board) throw Error("Tablero inexistente");
+    const [[member]] = await c.execute<RowDataPacket[]>("SELECT 1 FROM board_members m JOIN users u ON u.id=m.user_id WHERE m.board_id=? AND u.email=?", [board.id, email]);
+    if (member) throw Error("Ese correo ya participa en el tablero");
+    await c.execute("UPDATE board_invitations SET expires_at=NOW() WHERE board_id=? AND email=? AND accepted_at IS NULL AND expires_at>NOW()", [board.id, email]);
+    await c.execute("INSERT INTO board_invitations(id,board_id,email,role,token_hash,invited_by,expires_at) VALUES(?,?,?,?,?,?,DATE_ADD(NOW(),INTERVAL 7 DAY))", [randomUUID(), board.id, email, role, hash, user]);
+    await c.commit();
+  } catch (error) { await c.rollback(); throw error; } finally { c.release(); }
+  redirect(`/members?board=${encodeURIComponent(slug)}&created=${token}`);
+}
+
+export async function cancelInvitation(data: FormData) {
+  const user = await owner();
+  await getDb().execute("UPDATE board_invitations i JOIN boards b ON b.id=i.board_id SET i.expires_at=NOW() WHERE i.id=? AND b.owner_id=? AND i.accepted_at IS NULL", [String(data.get("id") || ""), user]);
+}

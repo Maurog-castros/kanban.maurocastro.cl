@@ -13,11 +13,13 @@ function BrandMark() {
   );
 }
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
   const session = await getSafeSession();
+  const requested = (await searchParams).callbackUrl;
+  const callbackUrl = requested?.startsWith("/") && !requested.startsWith("//") ? requested : "/boards";
 
   if (session?.user?.email) {
-    redirect("/boards");
+    redirect(callbackUrl);
   }
 
   const oauthConfigured = Boolean(
@@ -59,7 +61,7 @@ export default async function LoginPage() {
             <h1>Inicia sesión en tu cuenta</h1>
             <p>Usa tu cuenta de Google para entrar de forma rápida y segura.</p>
           </div>
-          <GoogleSignIn configured={oauthConfigured} />
+          <GoogleSignIn configured={oauthConfigured} callbackUrl={callbackUrl} />
           <div className="trust-row">
             <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 2 4.5 5v6.1c0 4.7 3.2 9 7.5 10.1 4.3-1.1 7.5-5.4 7.5-10.1V5L12 2Zm3.5 8.1-4.1 4.2-2.6-2.6 1.2-1.2 1.4 1.4 2.9-3 1.2 1.2Z" /></svg>
             <span>Acceso protegido mediante OAuth 2.0</span>
