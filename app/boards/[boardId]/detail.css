@@ -1,0 +1,233 @@
+.kb dialog.expanded {
+  width: min(1080px, 96vw);
+  height: min(760px, 92dvh);
+  max-width: 96vw;
+  max-height: 92dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: #242528;
+  color: #d7d8dc;
+  font: 14px/1.5 system-ui;
+}
+.expanded::backdrop {
+  background: #000b;
+}
+.sheet {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 58% 42%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.sheet .strip,
+.sheet .saveRow,
+.sheet h3,
+.sheet .tools,
+.sheet .headline,
+.sheet .meta,
+.sheet .item,
+.sheet .event,
+.kb .sheet form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.strip,
+.saveRow {
+  grid-column: 1/-1;
+  padding: 12px 22px;
+  border-bottom: 1px solid #414246;
+}
+.strip select {
+  margin-right: auto;
+  max-width: 65%;
+  font-weight: 700;
+}
+.sheet .bodyCard,
+.sheet aside {
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.sheet aside {
+  background: #303134;
+  border-left: 1px solid #414246;
+  padding: 18px;
+}
+.kb .sheet button,
+.kb .sheet select,
+.kb .sheet input,
+.kb .sheet textarea {
+  background: transparent;
+  border: 1px solid #494b50;
+  border-radius: 6px;
+  padding: 6px 9px;
+  color: inherit;
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+}
+.kb .sheet button:hover,
+.kb .sheet button[aria-pressed="true"],
+.kb .strip select {
+  background: #494b50;
+}
+.kb .sheet option {
+  background: #303134;
+}
+.kb .sheet .strip button,
+.kb .sheet .headline input,
+.kb .sheet h3 input,
+.kb .sheet .item input {
+  border: 0;
+}
+.kb .sheet input:not([type="checkbox"]):not([type="date"]):not([type="time"]) {
+  flex: 1;
+}
+.kb .sheet .headline input:not([type="checkbox"]) {
+  font-size: 26px;
+  font-weight: 700;
+  padding: 0;
+}
+.sheet input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #69c7a4;
+}
+.sheet .tools,
+.sheet .meta,
+.sheet .options,
+.sheet .item,
+.sheet p,
+.kb .sheet form {
+  margin: 20px 0 20px 32px;
+  flex-wrap: wrap;
+  white-space: pre-wrap;
+}
+.sheet .meta {
+  gap: 20px;
+  font-size: 13px;
+  color: #b6b9bf;
+  font-weight: 600;
+}
+.meta > div > div {
+  margin-top: 6px;
+}
+.sheet em {
+  color: #ff9188;
+  background: #592424;
+  font-style: normal;
+  padding: 3px;
+}
+.sheet h3 {
+  font-size: 15px;
+  margin: 28px 0 12px;
+}
+.sheet aside h3 {
+  margin-top: 0;
+  flex-wrap: wrap;
+}
+.sheet h3 button {
+  margin-left: auto;
+  font-size: 13px;
+}
+.kb .sheet textarea {
+  width: 100%;
+  background: #202124;
+  min-height: 100px;
+  resize: vertical;
+}
+.kb .sheet aside textarea {
+  min-height: 40px;
+  height: 42px;
+}
+.kb .sheet aside textarea:focus,
+.kb .sheet aside textarea:not(:placeholder-shown) {
+  height: 96px;
+}
+.sheet progress {
+  width: 86%;
+  height: 10px;
+  accent-color: #85b8ff;
+}
+.sheet .item {
+  margin: 4px 0;
+}
+.sheet .event {
+  align-items: start;
+  margin-top: 18px;
+  white-space: pre-wrap;
+}
+.event b {
+  background: #425987;
+  border-radius: 50%;
+  padding: 5px 11px;
+}
+.event small {
+  display: block;
+  color: #90c2ff;
+}
+.sheet .saveRow {
+  justify-content: flex-end;
+  border-top: 1px solid #414246;
+}
+.kb .sheet .save {
+  background: #8bbcff;
+  color: #10213a;
+  font-weight: 700;
+  padding-inline: 22px;
+}
+.tag {
+  display: inline-block;
+  width: 34px;
+  height: 8px;
+  border-radius: 8px;
+  margin-right: 5px;
+}
+.tag0 {
+  background: #39ac80;
+}
+.tag1 {
+  background: #ecb752;
+}
+.tag2 {
+  background: #dc6554;
+}
+.tag3 {
+  background: #9373dc;
+}
+.tag4 {
+  background: #5899ef;
+}
+.tag5 {
+  background: #de76aa;
+}
+@media (max-width: 800px) {
+  .sheet {
+    display: block;
+    overflow: auto;
+  }
+  .sheet .bodyCard,
+  .sheet aside {
+    padding: 14px;
+    overflow: visible;
+  }
+  .strip,
+  .saveRow {
+    position: sticky;
+    top: 0;
+    background: #242528;
+    z-index: 1;
+  }
+  .saveRow {
+    top: auto;
+    bottom: 0;
+  }
+  .sheet .tools,
+  .sheet .meta,
+  .sheet p,
+  .kb .sheet form {
+    margin-left: 0;
+  }
+}

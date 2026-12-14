@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import type { Lane, Card } from "@/lib/board";
 import { change } from "../actions";
 import "./board.css";
+import { DetailView } from "./detail";
 
 export default function Board({
   slug,
@@ -124,7 +125,16 @@ export default function Board({
                         }
                       />
                       <button onClick={() => show(lane, card)}>
+                        {card.detail?.labels.map((i) => (
+                          <i key={i} className={"tag tag" + i} />
+                        ))}
                         {card.title}
+                        {card.detail?.checks.map((g, i) => (
+                          <small key={i}>
+                            ☑ {g.items.filter((x) => x.done).length}/
+                            {g.items.length}
+                          </small>
+                        ))}
                         {(card.due || card.description) && (
                           <small>
                             {card.due && (
@@ -161,120 +171,137 @@ export default function Board({
           ＋ Añadir lista
         </button>
       </div>
-      <dialog ref={dialog} onClose={() => open(null)}>
-        {edit && (
-          <form
-            key={t?.id || l?.id || "new"}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = new FormData(e.currentTarget),
-                title = String(data.get("title"));
-              if (!title.trim()) return;
-              if (t && l)
-                submit({
-                  type: "save",
-                  list: l.id,
-                  card: {
-                    ...t,
-                    title,
-                    description: String(data.get("description")),
-                    due: String(data.get("due")),
-                  },
-                });
-              else submit({ type: "list", id: l?.id, title });
-            }}
-          >
-            <h2>
-              {t
-                ? t.id
-                  ? "Editar tarjeta"
-                  : "Nueva tarjeta"
-                : l
-                  ? "Editar lista"
-                  : "Nueva lista"}
-              <button
-                type="button"
-                aria-label="Cerrar"
-                onClick={() => dialog.current?.close()}
-              >
-                ✕
-              </button>
-            </h2>
-            <label>
-              Título
-              <input
-                autoFocus
-                required
-                name="title"
-                maxLength={t ? 255 : 160}
-                defaultValue={t ? t.title : l?.title}
-              />
-            </label>
-            {t && (
-              <>
-                <label>
-                  Descripción
-                  <textarea
-                    name="description"
-                    maxLength={10000}
-                    defaultValue={t.description}
-                  />
-                </label>
-                <label>
-                  Vencimiento
-                  <input type="date" name="due" defaultValue={t.due} />
-                </label>
-              </>
-            )}
-            {l && (!t || t.id) && (
-              <>
-                <label>
-                  Mover inmediatamente
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      const [key, n] = e.target.value.split(":");
-                      submit({
-                        type: "move",
-                        id: t?.id || l.id,
-                        list: t ? key : undefined,
-                        index: Number(n),
-                      });
-                    }}
-                  >
-                    <option disabled value="">
-                      Elegir posición
-                    </option>
-                    {t
-                      ? lists.map((x) => (
-                          <optgroup key={x.id} label={x.title}>
-                            {Array.from(
-                              { length: x.cards.length + Number(x !== l) },
-                              (_, i) => (
-                                <option key={i} value={x.id + ":" + i}>
-                                  {x.title} · {i + 1}
-                                </option>
-                              ),
-                            )}
-                          </optgroup>
-                        ))
-                      : lists.map((x, i) => (
-                          <option key={x.id} value={":" + i}>
-                            {i + 1}
-                          </option>
-                        ))}
-                  </select>
-                </label>
-                <button type="button" onClick={() => archive(t?.id || l.id)}>
-                  Archivar {t ? "tarjeta" : "lista"}
+      <dialog
+        className={t?.id ? "expanded" : ""}
+        aria-label={t?.id ? "Detalle de tarjeta" : "Edición"}
+        ref={dialog}
+        onClose={() => open(null)}
+      >
+        {t?.id && l ? (
+          <DetailView
+            card={t}
+            lane={l}
+            lists={lists}
+            slug={slug}
+            update={set}
+            close={() => dialog.current?.close()}
+            archive={() => archive(t.id)}
+          />
+        ) : (
+          edit && (
+            <form
+              key={t?.id || l?.id || "new"}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const data = new FormData(e.currentTarget),
+                  title = String(data.get("title"));
+                if (!title.trim()) return;
+                if (t && l)
+                  submit({
+                    type: "save",
+                    list: l.id,
+                    card: {
+                      ...t,
+                      title,
+                      description: String(data.get("description")),
+                      due: String(data.get("due")),
+                    },
+                  });
+                else submit({ type: "list", id: l?.id, title });
+              }}
+            >
+              <h2>
+                {t
+                  ? t.id
+                    ? "Editar tarjeta"
+                    : "Nueva tarjeta"
+                  : l
+                    ? "Editar lista"
+                    : "Nueva lista"}
+                <button
+                  type="button"
+                  aria-label="Cerrar"
+                  onClick={() => dialog.current?.close()}
+                >
+                  ✕
                 </button>
-              </>
-            )}
-            {error && <span role="alert">{error}</span>}
-            <button disabled={busy} className="save">
-              {busy ? "Guardando…" : "Guardar"}
-            </button>
-          </form>
+              </h2>
+              <label>
+                Título
+                <input
+                  autoFocus
+                  required
+                  name="title"
+                  maxLength={t ? 255 : 160}
+                  defaultValue={t ? t.title : l?.title}
+                />
+              </label>
+              {t && (
+                <>
+                  <label>
+                    Descripción
+                    <textarea
+                      name="description"
+                      maxLength={10000}
+                      defaultValue={t.description}
+                    />
+                  </label>
+                  <label>
+                    Vencimiento
+                    <input type="date" name="due" defaultValue={t.due} />
+                  </label>
+                </>
+              )}
+              {l && (!t || t.id) && (
+                <>
+                  <label>
+                    Mover inmediatamente
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const [key, n] = e.target.value.split(":");
+                        submit({
+                          type: "move",
+                          id: t?.id || l.id,
+                          list: t ? key : undefined,
+                          index: Number(n),
+                        });
+                      }}
+                    >
+                      <option disabled value="">
+                        Elegir posición
+                      </option>
+                      {t
+                        ? lists.map((x) => (
+                            <optgroup key={x.id} label={x.title}>
+                              {Array.from(
+                                { length: x.cards.length + Number(x !== l) },
+                                (_, i) => (
+                                  <option key={i} value={x.id + ":" + i}>
+                                    {x.title} · {i + 1}
+                                  </option>
+                                ),
+                              )}
+                            </optgroup>
+                          ))
+                        : lists.map((x, i) => (
+                            <option key={x.id} value={":" + i}>
+                              {i + 1}
+                            </option>
+                          ))}
+                    </select>
+                  </label>
+                  <button type="button" onClick={() => archive(t?.id || l.id)}>
+                    Archivar {t ? "tarjeta" : "lista"}
+                  </button>
+                </>
+              )}
+              {error && <span role="alert">{error}</span>}
+              <button disabled={busy} className="save">
+                {busy ? "Guardando…" : "Guardar"}
+              </button>
+            </form>
+          )
         )}
       </dialog>
     </main>
