@@ -32,7 +32,7 @@ export function DetailView({
     [list, move] = useState(lane.id),
     [panel, show] = useState(""),
     [note, write] = useState(""),
-    [all, toggle] = useState(false),
+    [all, toggle] = useState(true),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
   const [info, load] = useState<Awaited<ReturnType<typeof activity>>>();
@@ -78,6 +78,7 @@ export function DetailView({
       update(rows);
       if (comment) write("");
       baseline(JSON.stringify([t, list, d, position]));
+      toggle(true);
       load(await activity(slug, card.id));
     } catch {
       fail("No se pudo guardar. Reintenta.");
@@ -389,15 +390,34 @@ export function DetailView({
             Comentar
           </button>
         )}
+        {dirty && (
+          <p role="status">
+            Guarda los cambios para registrarlos en la actividad.
+          </p>
+        )}
+        {!info && !error && <p>Cargando actividad…</p>}
+        {info && !info.events.some((e) => all || e.comment) && (
+          <p>
+            {all
+              ? "Sin actividad registrada. Los cambios se mostrarán aquí al guardar."
+              : "Sin comentarios."}
+          </p>
+        )}
         {info?.events
-          .filter((e) => all || e.comment || e.text === "creó esta tarjeta")
+          .filter((e) => all || e.comment)
           .map((e) => (
             <div key={e.id} className="event">
               <b>{e.name[0]}</b>
               <div>
                 <strong>{e.name}</strong> {e.text}
                 <small>
-                  {new Date(e.stamp * 1000).toLocaleString("es-CL")}
+                  {new Date(e.stamp * 1000).toLocaleString("es-CL", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                 </small>
               </div>
             </div>
@@ -408,7 +428,7 @@ export function DetailView({
         <button
           className="save"
           disabled={busy || !t.title.trim()}
-          onClick={() => save()}
+          onClick={() => save(note)}
         >
           Guardar
         </button>
