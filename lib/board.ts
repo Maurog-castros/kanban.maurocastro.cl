@@ -1,0 +1,59 @@
+import { getSafeSession } from "./session";
+import { getDb } from "./db";
+import { redirect, notFound } from "next/navigation";
+import type { RowDataPacket, PoolConnection } from "mysql2/promise";
+export type Card = {
+  id: string;
+  title: string;
+  description: string;
+  due: string;
+  completed: boolean;
+};
+export type Lane = { id: string; title: string; cards: Card[] };
+export async function owner() {
+  const email = (await getSafeSession())?.user?.email;
+  if (!email) redirect("/login");
+  const [[u]] = await getDb().execute<RowDataPacket[]>(
+    "SELECT id FROM users WHERE email=? AND status='active'",
+    [email],
+  );
+  if (!u) notFound();
+  return u.id as number;
+}
+export async function readBoard(
+  c: PoolConnection,
+  user: number,
+  slug: string,
+  lock = false,
+) {
+  const [[b]] = await c.execute<RowDataPacket[]>(
+    "SELECT id,name FROM boards WHERE owner_id=? AND slug=? AND archived_at IS NULL" +
+      (lock ? " FOR UPDATE" : ""),
+    [user, slug],
+  );
+  if (!b) notFound();
+  const [rows] = await c.execute<RowDataPacket[]>(
+    "SELECT l.id,l.title,t.id cid,t.title task,t.description,DATE_FORMAT(t.due_date,'%Y-%m-%d') due,t.completed FROM board_lists l LEFT JOIN cards t ON t.list_id=l.id AND t.archived_at IS NULL WHERE l.board_id=? AND l.archived_at IS NULL ORDER BY l.position,l.id,t.position,t.id",
+    [b.id],
+  );
+  const lanes = new Map<string, Lane>();
+  for (const r of rows) {
+    if (!lanes.has(r.id))
+      lanes.set(r.id, { id: r.id, title: r.title, cards: [] });
+    if (r.cid)
+      lanes
+        .get(r.id)!
+        .cards.push({
+          id: r.cid,
+          title: r.task,
+          description: r.description,
+          due: r.due || "",
+          completed: Boolean(r.completed),
+        });
+  }
+  return {
+    id: b.id as number,
+    name: String(b.name),
+    lists: [...lanes.values()],
+  };
+}
