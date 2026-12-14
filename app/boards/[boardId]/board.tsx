@@ -62,7 +62,7 @@ export default function Board({
       set(await change(slug, a));
       dialog.current?.close();
     } catch {
-      report("No se pudo guardar. Intenta nuevamente.");
+      report("No se pudo guardar. Recarga para comprobar si hubo otra edición.");
     } finally {
       pending(false);
     }
@@ -75,16 +75,19 @@ export default function Board({
   function add(l: Lane) {
     show(l, { id: "", title: "", description: "", completed: false, due: "" });
   }
+  function revision(id:string){
+    return lists.flatMap(lane=>lane.cards).find(card=>card.id===id)?.revision;
+  }
   function archive(id: string) {
     if (confirm("¿Archivar este elemento y su contenido?"))
-      submit({ type: "archive", id });
+      submit({ type: "archive", id,revision:revision(id) });
   }
   function drop(index: number, list?: string) {
     const d = drag.current;
     setDragOver(null);
     if (d && d.card === !!list) {
       drag.current = null;
-      submit({ type: "move", id: d.id, index, list });
+      submit({ type: "move", id: d.id, index, list,revision:revision(d.id) });
     }
   }
   function cardTarget(list: string, index: number) {
@@ -486,6 +489,7 @@ export default function Board({
                         submit({
                           type: "move",
                           id: t?.id || l.id,
+                          revision:t?.revision,
                           list: t ? key : undefined,
                           index: Number(n),
                         });

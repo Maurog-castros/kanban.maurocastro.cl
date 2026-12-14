@@ -129,6 +129,8 @@ export function BoardMenu({
         </div>
         {view === "Menú" ? (
           <>
+            <Link href={"/boards/"+encodeURIComponent(slug)+"/history"}><Info/>Historial por columna</Link>
+            {p.owner&&<Link href="/agents"><Users/>Agentes y claves API</Link>}
             {p.owner && (
               <Link href={members}>
                 <Users />

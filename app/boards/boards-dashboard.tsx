@@ -88,6 +88,7 @@ export function BoardsDashboard({initialBoards}:{initialBoards:Board[]}) {
           <p>ESPACIO DE TRABAJO</p>
           <button type="button"><span className={styles.workspaceLogo}>M</span><span>Mi espacio</span><span aria-hidden="true">⌄</span></button>
           <Link href="/boards"><Icon name="grid" size={18}/><span>Tableros</span></Link>
+          <Link href="/agents"><Icon name="users" size={18}/><span>Agentes</span></Link>
           <Link href="/members"><Icon name="users" size={18}/><span>Miembros</span></Link>
           <Link href="/settings"><Icon name="settings" size={18}/><span>Configuración</span></Link>
         </div>

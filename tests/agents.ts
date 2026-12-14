@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { getDb } from "../lib/db";
+import { executeAgent } from "../lib/agent-api";
+import { digest } from "../lib/agent-policy";
+import { mutate } from "../lib/mutate";
+import type { ResultSetHeader } from "mysql2/promise";
+
+async function test() {
+  const db = getDb(),
+    c = await db.getConnection();
+  try {
+    await c.beginTransaction();
+    const insert = async (sql: string, params: (string | number | Buffer)[]) =>
+      (await c.execute<ResultSetHeader>(sql, params))[0].insertId;
+    const uid = () => randomBytes(13).toString("hex");
+    const person = () =>
+      insert("INSERT INTO users(email,display_name) VALUES(?,'Prueba')", [
+        uid() + "@example.invalid",
+      ]);
+    const owner = await person(),
+      editor = await person(),
+      viewer = await person();
+    const token = () => "kb_" + randomBytes(32).toString("hex");
+    const first = token(),
+      second = token();
+    const workspace = await insert(
+      "INSERT INTO workspaces(public_id,owner_id,name,slug) VALUES(?,?,'Test',?)",
+      [uid(), owner, uid()],
+    );
+    const slug = uid(),
+      other = uid();
+    for (const name of [slug, other]) {
+      const board = await insert(
+        "INSERT INTO boards(public_id,workspace_id,owner_id,slug,name) VALUES(?,?,?,?,'Test')",
+        [uid(), workspace, owner, name],
+      );
+      if (name === other) continue;
+      await insert(
+        "INSERT INTO board_members(board_id,user_id,role) VALUES(?,?,'owner')",
+        [board, owner],
+      );
+      for (const [id, key, role] of [
+        [editor, first, "editor"],
+        [viewer, second, "viewer"],
+      ] as const) {
+        await insert(
+          "INSERT INTO agent_accounts(user_id,owner_id,key_hash) VALUES(?,?,?)",
+          [id, owner, digest(key)],
+        );
+        await insert(
+          "INSERT INTO board_members(board_id,user_id,role,member_type) VALUES(?,?,?,'agent')",
+          [board, id, role],
+        );
+      }
+      for (let i = 0; i < 2; i++)
+        await insert(
+          "INSERT INTO board_lists(id,board_id,title,position) VALUES(?,?,?,?)",
+          [randomUUID(), board, "Columna " + i, i],
+        );
+    }
+    type ResponseData = {
+      boards?: unknown[];
+      lists?: import("../lib/board").Lane[];
+      card?: import("../lib/board").Card & { archived?: boolean };
+      events?: import("mysql2/promise").RowDataPacket[];
+      revision?: number;
+      id?: string;
+    };
+    const request = (
+      path: string[],
+      method = "GET",
+      body?: unknown,
+      key = first,
+      filter = "",
+    ): Promise<ResponseData> =>
+      executeAgent(
+        c,
+        key,
+        path,
+        method,
+        new URLSearchParams(filter),
+        body,
+      ) as Promise<ResponseData>;
+    await assert.rejects(request([], "GET", null, token()), { status: 401 });
+    await assert.rejects(request([other]), { status: 404 });
+    const root = await request([]);
+    assert.equal(root.boards?.length, 1);
+    const [a, b] = (await request([slug])).lists!;
+    const handoff = {
+      objective: "Validar el acceso por tablero",
+      action: "Crear una tarea aislada para pruebas",
+      result: "Registro de prueba inicializado",
+      evidence: "Verificar identificador devuelto por la API",
+      blockers: "Sin bloqueos",
+      next: "Probar el traslado entre columnas",
+    };
+    const payload = {
+      list: a.id,
+      card: { title: "Prueba", detail: { labels: [1], members: [editor] } },
+      handoff,
+    };
+    const cards = [slug, "cards"];
+    await assert.rejects(request(cards, "POST", payload, second), {
+      status: 403,
+    });
+    await assert.rejects(request(cards, "POST", { ...payload, handoff: {} }), {
+      status: 400,
+    });
+    const created = await request(cards, "POST", payload);
+    const path = [...cards, created.id!];
+    const moved = await request(path, "PATCH", {
+      revision: created.revision,
+      list: b.id,
+      card: { completed: true },
+      handoff,
+    });
+    await assert.rejects(
+      request(path, "PATCH", { revision: created.revision, handoff }),
+      { status: 409 },
+    );
+    const read = await request(path, "GET", null, second);
+    assert.equal(read.card?.completed, true);
+    assert.equal(read.card?.detail?.members[0], editor);
+    assert.equal(read.events?.[0].handoff.next, handoff.next);
+    assert.equal(read.card?.revision, moved.revision);
+    for (const lane of [a, b]) {
+      const history = await request(
+        [slug, "history"],
+        "GET",
+        null,
+        second,
+        "list=" + lane.id,
+      );
+      assert(
+        history.events?.some(
+          (e) => e.source_list === a.id && e.target_list === b.id,
+        ),
+      );
+    }
+    await mutate(c, owner, slug, {
+      type: "save",
+      card: { ...read.card!, description: "Revisión humana" },
+      list: b.id,
+    });
+    await assert.rejects(
+      request(path, "DELETE", { revision: moved.revision, handoff }),
+      { status: 409 },
+    );
+    const current = await request(path);
+    await request(path, "DELETE", {
+      revision: current.card?.revision,
+      handoff,
+    });
+    assert.equal((await request(path)).card?.archived, true);
+    await c.execute(
+      "UPDATE agent_accounts SET key_hash=NULL,revoked_at=NOW() WHERE user_id=?",
+      [editor],
+    );
+    await assert.rejects(request([]), { status: 401 });
+    console.log(
+      "OK permisos, CRUD, continuidad, movimientos, conflicto humano, archivo y revocación",
+    );
+  } finally {
+    await c.rollback();
+    c.release();
+    await db.end();
+  }
+}
+test().catch((e) => {
+  console.error(
+    e.code ?? e.name,
+    e.status ?? "",
+    e.stack
+      ?.split("\n")
+      .find(
+        (s: string) =>
+          s.includes("tests/agents") || s.includes("tests\\agents"),
+      ),
+  );
+  process.exitCode = 1;
+});

@@ -1,0 +1,234 @@
+.shell {
+  background: #0c111c;
+  color: #e8edf6;
+  color-scheme: dark;
+  min-height: 100dvh;
+  font: 14px/1.5 system-ui;
+  padding: 0 20px 60px;
+  overflow-wrap: anywhere;
+}
+.wrap {
+  max-width: 1040px;
+  margin: auto;
+}
+.shell header,
+.title,
+.row,
+.permissions label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shell header {
+  height: 64px;
+  border-bottom: 1px solid #273044;
+  margin-bottom: 36px;
+}
+.shell a,
+.shell button,
+.shell h2,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shell a,
+.shell summary {
+  color: #90bdff;
+  text-decoration: none;
+  cursor: pointer;
+}
+.shell h1 {
+  font-size: clamp(24px, 4vw, 32px);
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.shell h2 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.015em;
+}
+.shell p {
+  color: #a9b6cc;
+  margin: 5px 0 12px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin: 24px 0 32px;
+}
+.shell article,
+.shell section,
+.shell dialog {
+  padding: 20px;
+  background: #141d2e;
+  border: 1px solid #2a3950;
+  border-radius: 14px;
+}
+.shell article span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+.shell article button {
+  justify-content: center;
+  width: 100%;
+  color: #a6caff;
+  margin-top: 20px;
+}
+.shell button,
+.shell input,
+.shell select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #344560;
+  border-radius: 8px;
+  background: #1b2940;
+  padding: 8px 12px;
+  max-width: 100%;
+}
+.shell input {
+  width: 100%;
+  background: #0d1523;
+  margin: 6px 0;
+}
+.shell button {
+  cursor: pointer;
+  font-weight: 550;
+  font-size: 13px;
+}
+.shell button:hover {
+  background: #304969;
+}
+.shell button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.shell .danger {
+  color: #ffaba9;
+  border-color: #764044;
+  background: #392129;
+}
+.shell .primary {
+  background: #2265cb;
+  border-color: #4682e0;
+  color: white;
+}
+.shell small {
+  font-size: 12px;
+  border-radius: 20px;
+  padding: 2px 9px;
+  color: #bcc8db;
+  background: #233149;
+}
+.shell .on {
+  color: #79e1b0;
+  background: #133b35;
+}
+.shell .off {
+  color: #ffc2bf;
+  background: #492a30;
+}
+.shell section {
+  margin: 12px 0;
+}
+.shell section:last-of-type {
+  margin-top: 30px;
+}
+.shell section:last-of-type h2,
+.title {
+  margin-bottom: 16px;
+}
+.shell code {
+  color: #a4c9ff;
+}
+.empty {
+  text-align: center;
+  padding: 32px !important;
+  color: #adc5e9;
+}
+.empty h2 {
+  justify-content: center;
+}
+.row {
+  flex-wrap: wrap;
+}
+.row p {
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+.actions {
+  gap: 7px;
+}
+.shell dialog {
+  width: min(480px, 94vw);
+  color: inherit;
+  max-height: 90dvh;
+  box-shadow: 0 18px 90px #0008;
+}
+.shell dialog::backdrop {
+  background: #030915ba;
+}
+.shell dialog .actions {
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+.shell dialog strong {
+  color: #95c0ff;
+}
+.alias {
+  display: block;
+  margin-top: 14px;
+}
+.permissions {
+  max-height: 36dvh;
+  overflow: auto;
+}
+.permissions label {
+  padding: 8px 0;
+  border-top: 1px solid #2a3950;
+}
+.shell [role="status"]:not(:empty) {
+  padding: 10px 0;
+  color: #b4d5ff;
+}
+@media (max-width: 800px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .shell {
+    padding: 0 12px 32px;
+  }
+  .grid {
+    gap: 8px;
+  }
+  .shell article,
+  .shell section {
+    padding: 13px;
+  }
+  .shell h2 {
+    font-size: 15px;
+  }
+  .shell button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .shell header {
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+  .shell article button {
+    margin-top: 10px;
+  }
+  .permissions label {
+    flex-wrap: wrap;
+  }
+}

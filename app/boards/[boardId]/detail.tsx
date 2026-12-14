@@ -141,13 +141,15 @@ export function DetailView({
         comment,
       });
       update(rows);
+      const revision=rows.flatMap(l=>l.cards).find(x=>x.id===t.id)?.revision;
+      set({...t, revision});
       if (comment) write("");
-      baseline(JSON.stringify([t, list, d, position]));
+      baseline(JSON.stringify([{...t,revision}, list, d, position]));
       toggle(true);
       await activity(slug, card.id).then(load).catch(()=>fail("Guardado. Vuelve a abrir para actualizar el historial."));
       return true;
     } catch {
-      fail("No se pudo guardar. Reintenta.");
+      fail("No se pudo guardar. Copia tus cambios y recarga para comprobar si hubo otra edición.");
     } finally {
       wait(false);
     }
@@ -996,7 +998,7 @@ export function DetailView({
             <div key={e.id} className="event" id={"event-" + e.id}>
               {avatar(e.name, e.avatar)}
               <div>
-                <strong>{e.name}</strong> {!e.comment && e.text}{" "}
+                <strong>{e.name}</strong> {!e.comment && <span style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{e.text}</span>}{" "}
                 <a href={"?card=" + t.id + "#event-" + e.id}>
                   {new Date(e.stamp * 1000).toLocaleString("es-CL", {
                     day: "numeric",

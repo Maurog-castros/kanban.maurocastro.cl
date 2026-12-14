@@ -18,6 +18,7 @@ export type Detail = {
   checks: { name: string; items: { text: string; done: boolean }[] }[];
 };
 export type Card = {
+  revision?: number;
   detail?: Detail;
   id: string;
   title: string;
@@ -49,7 +50,7 @@ export async function readBoard(
   );
   if (!b) notFound();
   const [rows] = await c.execute<RowDataPacket[]>(
-    "SELECT d.data,l.id,l.title,t.id cid,t.title task,t.description,DATE_FORMAT(t.due_date,'%Y-%m-%d') due,t.completed FROM board_lists l LEFT JOIN cards t ON t.list_id=l.id AND t.archived_at IS NULL LEFT JOIN card_detail d ON d.card_id=t.id WHERE l.board_id=? AND l.archived_at IS NULL ORDER BY l.position,l.id,t.position,t.id",
+    "SELECT COALESCE((SELECT MAX(a.id) FROM card_activity a WHERE a.card_id=t.id),0) revision,d.data,l.id,l.title,t.id cid,t.title task,t.description,DATE_FORMAT(t.due_date,'%Y-%m-%d') due,t.completed FROM board_lists l LEFT JOIN cards t ON t.list_id=l.id AND t.archived_at IS NULL LEFT JOIN card_detail d ON d.card_id=t.id WHERE l.board_id=? AND l.archived_at IS NULL ORDER BY l.position,l.id,t.position,t.id",
     [b.id],
   );
   const lanes = new Map<string, Lane>();
@@ -59,6 +60,7 @@ export async function readBoard(
     if (r.cid)
       lanes.get(r.id)!.cards.push({
         id: r.cid,
+        revision: Number(r.revision),
         detail: typeof r.data === "string" ? JSON.parse(r.data) : r.data,
         title: r.task,
         description: r.description,
