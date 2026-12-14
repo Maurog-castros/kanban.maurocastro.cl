@@ -50,7 +50,14 @@ export async function star(slug: string, value: boolean) {
 }
 type Change =
   | { type: "list"; title: string; id?: string }
-  | { type: "save"; card: Card; list: string }
+  | {
+      type: "save";
+      card: Card;
+      position?: number;
+      list: string;
+      detailSave?: boolean;
+      comment?: string;
+    }
   | { type: "move"; id: string; list?: string; index: number }
   | { type: "archive"; id: string };
 export async function change(slug: string, a: Change) {
@@ -62,6 +69,11 @@ export async function change(slug: string, a: Change) {
     const run = (q: string, p: (string | number | null)[]) => c.execute(q, p);
     const cards = lists.flatMap((l) => l.cards);
     const has = (key: string) => lists.some((l) => l.id === key);
+    const log = (key: string, msg: string, comment = false) =>
+      run(
+        "INSERT INTO card_activity(card_id,user_id,message,comment) VALUES(?,?,?,?)",
+        [key, user, msg, Number(comment)],
+      );
     if (a.type === "list") {
       if (!a.id)
         await run(
@@ -81,16 +93,82 @@ export async function change(slug: string, a: Change) {
         t.due || null,
         Number(!!t.completed),
       ];
-      if (!t.id)
+      if (!t.id) {
+        const key = randomUUID();
         await run(
           "INSERT INTO cards(title,description,due_date,completed,id,list_id,position) VALUES(?,?,?,?,?,?,?)",
-          [...values, randomUUID(), a.list, cards.length],
+          [...values, key, a.list, cards.length],
         );
-      else if (cards.some((x) => x.id === t.id))
+        await log(key, "creó esta tarjeta");
+      } else if (cards.some((x) => x.id === t.id)) {
         await run(
           "UPDATE cards SET title=?,description=?,due_date=?,completed=? WHERE id=?",
           [...values, t.id],
         );
+        const old = lists.find((l) => l.cards.some((x) => x.id === t.id))!;
+        if (old.id !== a.list) {
+          await run("UPDATE cards SET list_id=?,position=? WHERE id=?", [
+            a.list,
+            cards.length,
+            t.id,
+          ]);
+          await log(
+            t.id,
+            "movió la tarjeta a " + lists.find((l) => l.id === a.list)!.title,
+          );
+        }
+        if (Number.isInteger(a.position)) {
+          const ids = lists
+            .find((x) => x.id === a.list)!
+            .cards.map((x) => x.id)
+            .filter((x) => x !== t.id);
+          ids.splice(a.position!, 0, t.id);
+          for (const [i, key] of ids.entries())
+            await run("UPDATE cards SET position=? WHERE id=?", [i, key]);
+        }
+        if (a.detailSave && t.detail) {
+          const d = t.detail;
+          const [members] = await c.execute<RowDataPacket[]>(
+            "SELECT user_id FROM board_members WHERE board_id=?",
+            [id],
+          );
+          if (
+            d.members.some((m) => !members.some((x) => x.user_id === m)) ||
+            !Array.isArray(d.labels) ||
+            d.labels.some((i) => !Number.isInteger(i) || i < 0 || i > 5) ||
+            typeof d.time !== "string" ||
+            !Number.isInteger(d.cover) ||
+            !Array.isArray(d.checks) ||
+            d.checks.some(
+              (g) =>
+                typeof g.name !== "string" ||
+                !Array.isArray(g.items) ||
+                g.items.some(
+                  (i) =>
+                    typeof i.text !== "string" || typeof i.done !== "boolean",
+                ),
+            ) ||
+            d.links.some(
+              (x) => typeof x !== "string" || !/^https?:\/\//i.test(x),
+            ) ||
+            JSON.stringify(d).length > 50000
+          )
+            throw Error("Datos inválidos");
+          await run(
+            "INSERT INTO card_detail(card_id,data) VALUES(?,?) ON DUPLICATE KEY UPDATE data=VALUES(data)",
+            [t.id, JSON.stringify(d)],
+          );
+        }
+        if (a.comment?.trim()) await log(t.id, title(a.comment, 4000), true);
+        const prev = old.cards.find((x) => x.id === t.id)!;
+        if (prev.completed !== t.completed)
+          await log(
+            t.id,
+            t.completed ? "completó la tarjeta" : "reabrió la tarjeta",
+          );
+        else if (!a.comment && old.id === a.list)
+          await log(t.id, "actualizó la tarjeta");
+      } else throw Error("Tarjeta inexistente");
     } else if (a.type === "archive") {
       if (cards.some((x) => x.id === a.id))
         await run("UPDATE cards SET archived_at=NOW() WHERE id=?", [a.id]);
@@ -102,6 +180,11 @@ export async function change(slug: string, a: Change) {
       const target = a.list ? lists.find((l) => l.id === a.list)?.cards : lists;
       const item = (a.list ? cards : lists).find((x) => x.id === a.id);
       if (!target || !item) throw Error("Destino inválido");
+      if (a.list)
+        await log(
+          a.id,
+          "movió la tarjeta en " + lists.find((l) => l.id === a.list)!.title,
+        );
       const ids = target.map((x) => x.id).filter((k) => k !== item.id);
       ids.splice(a.index, 0, item.id);
       for (const [i, key] of ids.entries()) {
@@ -130,6 +213,38 @@ export async function change(slug: string, a: Change) {
   } catch (e) {
     await c.rollback();
     throw e;
+  } finally {
+    c.release();
+  }
+}
+export async function activity(slug: string, key: string) {
+  const user = await owner(),
+    c = await getDb().getConnection();
+  try {
+    const b = await readBoard(c, user, slug);
+    if (!b.lists.some((l) => l.cards.some((t) => t.id === key)))
+      throw Error("Tarjeta inexistente");
+    const [events] = await c.execute<RowDataPacket[]>(
+      "SELECT a.id,a.message,a.comment,u.display_name,UNIX_TIMESTAMP(a.created_at) stamp FROM card_activity a JOIN users u ON u.id=a.user_id WHERE a.card_id=? ORDER BY a.id DESC LIMIT 100",
+      [key],
+    );
+    const [members] = await c.execute<RowDataPacket[]>(
+      "SELECT u.id,u.display_name FROM users u JOIN board_members m ON m.user_id=u.id WHERE m.board_id=?",
+      [b.id],
+    );
+    return {
+      events: events.map((x) => ({
+        id: Number(x.id),
+        text: String(x.message),
+        comment: !!x.comment,
+        name: String(x.display_name),
+        stamp: Number(x.stamp),
+      })),
+      members: members.map((x) => ({
+        id: Number(x.id),
+        name: String(x.display_name),
+      })),
+    };
   } finally {
     c.release();
   }

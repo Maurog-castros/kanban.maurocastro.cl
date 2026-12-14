@@ -2,7 +2,16 @@ import { getSafeSession } from "./session";
 import { getDb } from "./db";
 import { redirect, notFound } from "next/navigation";
 import type { RowDataPacket, PoolConnection } from "mysql2/promise";
+export type Detail = {
+  labels: number[];
+  cover: number;
+  time: string;
+  members: number[];
+  links: string[];
+  checks: { name: string; items: { text: string; done: boolean }[] }[];
+};
 export type Card = {
+  detail?: Detail;
   id: string;
   title: string;
   description: string;
@@ -33,7 +42,7 @@ export async function readBoard(
   );
   if (!b) notFound();
   const [rows] = await c.execute<RowDataPacket[]>(
-    "SELECT l.id,l.title,t.id cid,t.title task,t.description,DATE_FORMAT(t.due_date,'%Y-%m-%d') due,t.completed FROM board_lists l LEFT JOIN cards t ON t.list_id=l.id AND t.archived_at IS NULL WHERE l.board_id=? AND l.archived_at IS NULL ORDER BY l.position,l.id,t.position,t.id",
+    "SELECT d.data,l.id,l.title,t.id cid,t.title task,t.description,DATE_FORMAT(t.due_date,'%Y-%m-%d') due,t.completed FROM board_lists l LEFT JOIN cards t ON t.list_id=l.id AND t.archived_at IS NULL LEFT JOIN card_detail d ON d.card_id=t.id WHERE l.board_id=? AND l.archived_at IS NULL ORDER BY l.position,l.id,t.position,t.id",
     [b.id],
   );
   const lanes = new Map<string, Lane>();
@@ -41,15 +50,14 @@ export async function readBoard(
     if (!lanes.has(r.id))
       lanes.set(r.id, { id: r.id, title: r.title, cards: [] });
     if (r.cid)
-      lanes
-        .get(r.id)!
-        .cards.push({
-          id: r.cid,
-          title: r.task,
-          description: r.description,
-          due: r.due || "",
-          completed: Boolean(r.completed),
-        });
+      lanes.get(r.id)!.cards.push({
+        id: r.cid,
+        detail: typeof r.data === "string" ? JSON.parse(r.data) : r.data,
+        title: r.task,
+        description: r.description,
+        due: r.due || "",
+        completed: Boolean(r.completed),
+      });
   }
   return {
     id: b.id as number,
