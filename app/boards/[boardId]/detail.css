@@ -419,3 +419,20 @@
     top: 8px !important;
   }
 }
+.kb .sheet .memberGroup .option {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px;
+}
+.kb .sheet .memberGroup .option[aria-pressed="true"] {
+  background: #193c62;
+  color: #d8eaff;
+}
+.memberGroup .option > span:last-child {
+  margin-left: auto;
+  font-size: 17px;
+}
+.memberGroup .option svg {
+  padding: 0;
+  border: 0;
+}

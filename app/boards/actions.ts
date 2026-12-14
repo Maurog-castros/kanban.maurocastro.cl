@@ -1,6 +1,6 @@
 "use server";
 import { mutate,title,type Change } from "@/lib/mutate";
-import { owner, readBoard } from "@/lib/board";
+import { boardMembers, owner, readBoard } from "@/lib/board";
 import { getDb } from "@/lib/db";
 import { randomUUID, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
@@ -91,10 +91,7 @@ export async function activity(slug: string, key: string) {
       "SELECT g.user_id agent_id,a.user_id,u.avatar_url,a.id,a.message,a.comment,u.display_name,UNIX_TIMESTAMP(a.created_at) stamp FROM card_activity a JOIN users u ON u.id=a.user_id LEFT JOIN agent_accounts g ON g.user_id=a.user_id WHERE a.card_id=? ORDER BY a.id DESC",
       [key],
     );
-    const [members] = await c.execute<RowDataPacket[]>(
-      "SELECT m.member_type,u.id,u.avatar_url,u.display_name FROM users u JOIN board_members m ON m.user_id=u.id WHERE m.board_id=?",
-      [b.id],
-    );
+    const members = await boardMembers(c, b.id);
     const [reactions] = await c.execute<RowDataPacket[]>(
       "SELECT r.activity_id,r.emoji,COUNT(*) total,MAX(r.user_id=?) mine FROM card_reactions r JOIN card_activity a ON a.id=r.activity_id WHERE a.card_id=? GROUP BY r.activity_id,r.emoji",
       [user, key],
@@ -135,12 +132,7 @@ export async function activity(slug: string, key: string) {
         name: String(x.display_name),
         stamp: Number(x.stamp),
       })),
-      members: members.map((x) => ({
-        agentId: x.member_type === "agent" ? Number(x.id) : null,
-        id: Number(x.id),
-        avatar: String(x.avatar_url || ""),
-        name: String(x.display_name),
-      })),
+      members,
     };
   } finally {
     c.release();

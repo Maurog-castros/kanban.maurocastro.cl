@@ -13,7 +13,7 @@ const env = Object.fromEntries(
     }),
 );
 
-const BASE = "https://kanban.maurocastro.cl/api/v1";
+const BASE = "https://kanban.maurocastro.cl/api/v1/boards";
 const TOKEN = `Bearer ${env.iamikoagent}`;
 
 async function api(method, path, body) {
@@ -81,6 +81,14 @@ async function run() {
         description: "Creada por script de prueba con API key iamikoagent",
       },
       list: String(listId),
+      handoff: {
+        objective: "Crear tarjeta de prueba para validar CRUD de la API",
+        action: "Script ejecuta POST a /api/v1/boards con token Bearer",
+        result: "Tarjeta creada exitosamente en lista de prueba",
+        evidence: "ID de tarjeta retornado por la API con estado 201",
+        blockers: "Sin bloqueos",
+        next: "Proceder a actualizar y eliminar tarjeta",
+      },
     });
     firstCardId = newCard.id;
     console.log(`   ✅ Creada: ${newCard.id}`);
@@ -95,6 +103,14 @@ async function run() {
         description: "Modificada por script de prueba",
       },
       revision: newCard.revision,
+      handoff: {
+        objective: "Actualizar tarjeta de prueba creada anteriormente",
+        action: "Script ejecuta PATCH con nuevo título y descripción",
+        result: "Tarjeta actualizada con nuevos datos",
+        evidence: "Revision incrementada tras actualización",
+        blockers: "Sin bloqueos",
+        next: "Archivar tarjeta para completar ciclo CRUD",
+      },
     });
     console.log(`   ✅ Actualizada: ${updated.id}`);
     console.log(`   Título: ${updated.title}`);
@@ -102,7 +118,17 @@ async function run() {
 
     // 5. DELETE — archivar card
     console.log("5️⃣  DELETE (archive) card");
-    await api("DELETE", `${slug}/cards/${firstCardId}`, {});
+    await api("DELETE", `${slug}/cards/${firstCardId}`, {
+      revision: updated.revision,
+      handoff: {
+        objective: "Archivar tarjeta de prueba para completar ciclo CRUD",
+        action: "Script ejecuta DELETE para remover tarjeta",
+        result: "Tarjeta archivada exitosamente",
+        evidence: "Tarjeta movida a lista archivada",
+        blockers: "Sin bloqueos",
+        next: "Verificar tarjeta en historial archivado",
+      },
+    });
     console.log(`   🗑️  Archivada: ${firstCardId}`);
     console.log();
   }

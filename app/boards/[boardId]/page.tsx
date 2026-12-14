@@ -1,4 +1,4 @@
-import { owner, readBoard } from "@/lib/board";
+import { boardMembers, owner, readBoard } from "@/lib/board";
 import { getDb } from "@/lib/db";
 import Board from "./board";
 export const metadata = { title: "Tablero | Mi Kanban" };
@@ -17,7 +17,7 @@ export default async function Page({
       [user, b.id],
     );
     return (
-      <Board key={boardId} slug={boardId} name={b.name} initial={b.lists} preferences={b.preferences} />
+      <Board members={await boardMembers(c,b.id)} key={boardId} slug={boardId} name={b.name} initial={b.lists} preferences={b.preferences} />
     );
   } finally {
     c.release();

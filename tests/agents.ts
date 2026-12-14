@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { getDb } from "../lib/db";
 import { executeAgent } from "../lib/agent-api";
 import { digest } from "../lib/agent-policy";
+import { boardMembers } from "../lib/board";
 import { mutate } from "../lib/mutate";
 import type { ResultSetHeader } from "mysql2/promise";
 
@@ -53,6 +54,12 @@ async function test() {
           [board, id, role],
         );
       }
+      const roster = await boardMembers(c, board);
+      assert.deepEqual(
+        roster.filter(m => m.agentId).map(m => m.id).sort((x,y)=>x-y),
+        [editor, viewer],
+      );
+      assert.equal(roster.find(m=>m.id===owner)?.agentId, null);
       for (let i = 0; i < 2; i++)
         await insert(
           "INSERT INTO board_lists(id,board_id,title,position) VALUES(?,?,?,?)",
@@ -140,7 +147,12 @@ async function test() {
     }
     await mutate(c, owner, slug, {
       type: "save",
-      card: { ...read.card!, description: "Revisión humana" },
+      card: {
+        ...read.card!,
+        description: "Revisión humana",
+        detail: { ...read.card!.detail!, members: [editor, viewer] },
+      },
+      detailSave: true,
       list: b.id,
     });
     await assert.rejects(
@@ -151,6 +163,7 @@ async function test() {
       viewer,
     ]);
     const latest = await request(path);
+    assert.deepEqual(latest.card?.detail?.members, [editor, viewer]);
     await request(
       path,
       "PATCH",

@@ -82,3 +82,19 @@ export async function readBoard(
     lists: [...lanes.values()],
   };
 }
+
+export async function boardMembers(c: PoolConnection, boardId: number) {
+  const [rows] = await c.execute<RowDataPacket[]>(
+    `SELECT m.member_type,u.id,u.avatar_url,u.display_name
+     FROM board_members m JOIN users u ON u.id=m.user_id
+     WHERE m.board_id=? ORDER BY u.display_name,u.id`,
+    [boardId],
+  );
+  return rows.map(x => ({
+    agentId: x.member_type === "agent" ? Number(x.id) : null,
+    id: Number(x.id),
+    avatar: String(x.avatar_url || ""),
+    name: String(x.display_name),
+  }));
+}
+export type BoardMember = Awaited<ReturnType<typeof boardMembers>>[number];

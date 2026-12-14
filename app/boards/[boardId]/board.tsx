@@ -4,7 +4,7 @@ import { background } from "@/lib/backgrounds";
 import { BoardMenu, type Preferences } from "./menu";
 import Link from "next/link";
 import { Fragment, useEffect, useState, useRef } from "react";
-import type { Lane, Card } from "@/lib/board";
+import type { Lane, Card, BoardMember } from "@/lib/board";
 import { change } from "../actions";
 import "./board.css";
 import { coverStyle, DetailView } from "./detail";
@@ -14,11 +14,13 @@ export default function Board({
   name,
   initial,
   preferences,
+  members,
 }: {
   slug: string;
   name: string;
   initial: Lane[];
   preferences: Preferences;
+  members: BoardMember[];
 }) {
   const [palette, setPalette] = useState(preferences.palette);
   const [lists, set] = useState(initial),
@@ -405,6 +407,7 @@ export default function Board({
       >
         {t?.id && l ? (
           <DetailView
+            initialMembers={members}
             card={t}
             lane={l}
             lists={lists}

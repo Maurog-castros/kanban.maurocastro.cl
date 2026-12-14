@@ -49,7 +49,7 @@ function avatar(name: string, url: string, agentId:number|null) {
   );
 }
 import { useState, useEffect } from "react";
-import type { Card, Lane, Detail } from "@/lib/board";
+import type { Card, Lane, Detail, BoardMember } from "@/lib/board";
 import { activity, change } from "../actions";
 import "./detail.css";
 const colors = [
@@ -77,6 +77,7 @@ const names = [
   "Gris",
 ];
 export function DetailView({
+  initialMembers,
   card,
   lane,
   lists,
@@ -85,6 +86,7 @@ export function DetailView({
   close,
   archive,
 }: {
+  initialMembers: BoardMember[];
   card: Card;
   lane: Lane;
   lists: Lane[];
@@ -195,6 +197,10 @@ export function DetailView({
     label("");
     show(panel === name ? "" : name);
   }
+  const members = info?.members ?? initialMembers;
+  const matches = members.filter(m =>
+    (m.name + " #" + m.id).toLowerCase().includes(filter.trim().toLowerCase())
+  );
   const groups = lists.flatMap((l) =>
     l.cards.flatMap(
       (c) =>
@@ -487,28 +493,40 @@ export function DetailView({
                 <>
                   <input
                     autoFocus
-                    placeholder="Buscar miembros"
+                    placeholder="Buscar por nombre o ID"
+                    aria-label="Buscar miembros"
                     value={filter}
                     onChange={(e) => search(e.target.value)}
                   />
-                  Miembros del tablero
-                  {info?.members
-                    .filter((m) =>
-                      m.name.toLowerCase().includes(filter.toLowerCase()),
-                    )
-                    .map((m) => (
-                      <button
-                        className="option"
-                        key={m.id}
-                        aria-pressed={d.members.includes(m.id)}
-                        onClick={() =>
-                          patch({ members: flip(d.members, m.id) })
-                        }
-                      >
-                        {avatar(m.name, m.avatar, m.agentId)}
-                        {m.name} {d.members.includes(m.id) && "✓"}
-                      </button>
-                    ))}
+                  {["Agentes", "Personas"].map(group => {
+                    const rows = matches.filter(m => Boolean(m.agentId) === (group === "Agentes"));
+                    if (!rows.length) return null;
+                    return (
+                      <div role="group" aria-label={group} key={group} className="memberGroup">
+                        <small>{group} · {rows.length}</small>
+                        {rows.map(m => {
+                          const selected = d.members.includes(m.id);
+                          return (
+                            <button type="button" className="option" key={m.id}
+                              aria-pressed={selected} disabled={busy}
+                              onClick={() => patch({ members: flip(d.members, m.id) })}>
+                              {avatar(m.name, m.avatar, m.agentId)}
+                              <span>{m.agentId ? m.name.replace(/^Agente · /, "") : m.name}</span>
+                              <span aria-hidden="true">{selected ? "✓" : "+"}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                  {!matches.length && <small>Sin coincidencias en este tablero.</small>}
+                  {!filter.trim() && !members.some(m => m.agentId) &&
+                    <small>No hay agentes con acceso a este tablero.</small>}
+                  <button className="save" disabled={busy || !dirty || !t.title.trim()}
+                    onClick={async () => { if (await save()) show(""); }}>
+                    {busy ? "Guardando…" : "Guardar cambios"}
+                  </button>
+                  {error && <small role="alert">{error}</small>}
                 </>
               )}
               {panel === "Adjunto" && (
@@ -795,7 +813,7 @@ export function DetailView({
               </button>
             </div>
           </div>{" "}
-          {info?.members
+          {members
             .filter((m) => d.members.includes(m.id))
             .map((m) => (
               <button
