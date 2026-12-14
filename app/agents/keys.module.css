@@ -232,3 +232,21 @@
     flex-wrap: wrap;
   }
 }
+.grants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.grants a {
+  font-size: 12px;
+  background: #203452;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.grants a:hover {
+  text-decoration: underline;
+}
+.row:target {
+  border-color: #82bcff;
+}

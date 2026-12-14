@@ -88,11 +88,11 @@ export async function activity(slug: string, key: string) {
     if (!b.lists.some((l) => l.cards.some((t) => t.id === key)))
       throw Error("Tarjeta inexistente");
     const [events] = await c.execute<RowDataPacket[]>(
-      "SELECT a.user_id,u.avatar_url,a.id,a.message,a.comment,u.display_name,UNIX_TIMESTAMP(a.created_at) stamp FROM card_activity a JOIN users u ON u.id=a.user_id WHERE a.card_id=? ORDER BY a.id DESC",
+      "SELECT g.user_id agent_id,a.user_id,u.avatar_url,a.id,a.message,a.comment,u.display_name,UNIX_TIMESTAMP(a.created_at) stamp FROM card_activity a JOIN users u ON u.id=a.user_id LEFT JOIN agent_accounts g ON g.user_id=a.user_id WHERE a.card_id=? ORDER BY a.id DESC",
       [key],
     );
     const [members] = await c.execute<RowDataPacket[]>(
-      "SELECT u.id,u.avatar_url,u.display_name FROM users u JOIN board_members m ON m.user_id=u.id WHERE m.board_id=?",
+      "SELECT m.member_type,u.id,u.avatar_url,u.display_name FROM users u JOIN board_members m ON m.user_id=u.id WHERE m.board_id=?",
       [b.id],
     );
     const [reactions] = await c.execute<RowDataPacket[]>(
@@ -121,6 +121,7 @@ export async function activity(slug: string, key: string) {
       events: events.map((x) => ({
         id: Number(x.id),
         avatar: String(x.avatar_url || ""),
+        agentId: x.agent_id ? Number(x.agent_id) : null,
         mine: x.user_id === user,
         reactions: reactions
           .filter((r) => r.activity_id === x.id)
@@ -135,6 +136,7 @@ export async function activity(slug: string, key: string) {
         stamp: Number(x.stamp),
       })),
       members: members.map((x) => ({
+        agentId: x.member_type === "agent" ? Number(x.id) : null,
         id: Number(x.id),
         avatar: String(x.avatar_url || ""),
         name: String(x.display_name),

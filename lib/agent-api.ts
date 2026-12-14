@@ -184,6 +184,12 @@ export async function executeAgent(
     }
     const before = Number(query.get("before") || 0);
     check(Number.isSafeInteger(before) && before >= 0, "Cursor inválido");
+    if (query.has("author"))
+      check(
+        Number.isSafeInteger(Number(query.get("author"))) &&
+          Number(query.get("author")) > 0,
+        "Autor inválido",
+      );
     if (resource === "history" && !key)
       return history(
         c,
@@ -191,6 +197,7 @@ export async function executeAgent(
         query.get("list") || undefined,
         undefined,
         before,
+        query.has("author") ? Number(query.get("author")) : undefined,
       );
     if (resource === "cards" && key) {
       const timeline = await history(c, b.id, undefined, key, before);
@@ -251,7 +258,11 @@ export async function executeAgent(
       [b.id],
     );
     check(
-      card.detail.members.every((id) => members.some((m) => m.user_id === id)),
+      card.detail.members.every(
+        (id) =>
+          old?.detail?.members.includes(id) ||
+          members.some((m) => m.user_id === id),
+      ),
       "Miembro ajeno al tablero",
     );
   }

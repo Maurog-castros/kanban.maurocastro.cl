@@ -1,3 +1,4 @@
+import {AgentBadge} from "@/app/agents/identity";
 import { photos } from "@/lib/backgrounds";
 import { useRef } from "react";
 import Markdown from "react-markdown";
@@ -36,7 +37,8 @@ export function coverStyle(d?: Detail) {
   if (d.image) layers.push('url("' + d.image + '") center/cover');
   return [...layers, colors[d.cover]].filter(Boolean).join(",") || undefined;
 }
-function avatar(name: string, url: string) {
+function avatar(name: string, url: string, agentId:number|null) {
+  if(agentId)return <AgentBadge id={agentId}/>;
   return (
     <b
       className="face"
@@ -503,7 +505,7 @@ export function DetailView({
                           patch({ members: flip(d.members, m.id) })
                         }
                       >
-                        {avatar(m.name, m.avatar)}
+                        {avatar(m.name, m.avatar, m.agentId)}
                         {m.name} {d.members.includes(m.id) && "✓"}
                       </button>
                     ))}
@@ -801,7 +803,7 @@ export function DetailView({
                 title={m.name}
                 onClick={(e) => popup("Miembros", e.currentTarget)}
               >
-                {avatar(m.name, m.avatar)} {m.name}
+                {avatar(m.name, m.avatar, m.agentId)} {m.name}
               </button>
             ))}
         </div>
@@ -996,9 +998,9 @@ export function DetailView({
           .filter((e) => all || e.comment)
           .map((e) => (
             <div key={e.id} className="event" id={"event-" + e.id}>
-              {avatar(e.name, e.avatar)}
+              {avatar(e.name, e.avatar, e.agentId)}
               <div>
-                <strong>{e.name}</strong> {!e.comment && <span style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{e.text}</span>}{" "}
+                {e.agentId?<a href={"/boards/"+encodeURIComponent(slug)+"/history?author="+e.agentId} title="Ver actividad de este agente"><strong>{e.name}</strong></a>:<strong>{e.name}</strong>} {!e.comment && <span style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{e.text}</span>}{" "}
                 <a href={"?card=" + t.id + "#event-" + e.id}>
                   {new Date(e.stamp * 1000).toLocaleString("es-CL", {
                     day: "numeric",

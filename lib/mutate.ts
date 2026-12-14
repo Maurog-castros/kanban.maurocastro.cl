@@ -113,13 +113,14 @@ export async function mutate(
       const names = new Map<number, string>();
       if (a.detailSave && t.detail) {
         const d = t.detail;
+        const previous = old.cards.find((x) => x.id === t.id)?.detail;
         const [members] = await c.execute<RowDataPacket[]>(
           "SELECT m.user_id,u.display_name FROM board_members m JOIN users u ON u.id=m.user_id WHERE m.board_id=?",
           [id],
         );
         for (const m of members) names.set(m.user_id, m.display_name);
         if (
-          d.members.some((m) => !members.some((x) => x.user_id === m)) ||
+          d.members.some((m) => !names.has(m) && !previous?.members.includes(m)) ||
           !Array.isArray(d.labels) ||
           d.labels.some((i) => !Number.isInteger(i) || i < 0 || i > 9) ||
           typeof d.time !== "string" ||
@@ -161,7 +162,7 @@ export async function mutate(
           JSON.stringify(d).length > 50000
         )
           throw Error("Datos inválidos");
-        const previous = old.cards.find((x) => x.id === t.id)?.detail;
+
         for (const url of previous?.links ?? []) {
           if (
             url.startsWith("/api/files/") &&

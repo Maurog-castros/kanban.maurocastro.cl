@@ -147,6 +147,35 @@ async function test() {
       request(path, "DELETE", { revision: moved.revision, handoff }),
       { status: 409 },
     );
+    await c.execute("UPDATE board_members SET role='editor' WHERE user_id=?", [
+      viewer,
+    ]);
+    const latest = await request(path);
+    await request(
+      path,
+      "PATCH",
+      { revision: latest.card?.revision, handoff },
+      second,
+    );
+    for (const actor of [viewer, editor, owner]) {
+      const events = (
+        await request(
+          [slug, "history"],
+          "GET",
+          null,
+          first,
+          "author=" + actor + "&list=" + b.id,
+        )
+      ).events!;
+      assert(events.length > 0);
+      assert(
+        events.every(
+          (e) =>
+            e.user_id === actor &&
+            e.actor_type === (actor === owner ? "human" : "agent"),
+        ),
+      );
+    }
     const current = await request(path);
     await request(path, "DELETE", {
       revision: current.card?.revision,
@@ -158,8 +187,21 @@ async function test() {
       [editor],
     );
     await assert.rejects(request([]), { status: 401 });
+    await c.execute("DELETE FROM board_members WHERE user_id=?", [editor]);
+    const former = await request(
+      [slug, "history"],
+      "GET",
+      null,
+      second,
+      "author=" + editor,
+    );
+    assert(
+      former.events?.some(
+        (e) => e.user_id === editor && e.actor_type === "agent",
+      ),
+    );
     console.log(
-      "OK permisos, CRUD, continuidad, movimientos, conflicto humano, archivo y revocación",
+      "OK autoría, permisos, CRUD, continuidad, movimientos, conflicto humano, archivo y revocación",
     );
   } finally {
     await c.rollback();

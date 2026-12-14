@@ -36,9 +36,14 @@ export async function history(
   list?: string,
   card?: string,
   before?: number,
+  author?: number,
 ) {
   const filters = ["l.board_id=?"];
   const args: (string | number)[] = [board];
+  if (author !== undefined) {
+    filters.push("a.user_id=?");
+    args.push(author);
+  }
   if (list) {
     filters.push(
       "(x.source_list=? OR x.target_list=? OR (x.activity_id IS NULL AND l.id=?))",
@@ -64,13 +69,11 @@ export async function history(
     args,
   );
   return {
-    events: rows
-      .slice(0, 50)
-      .map((r):RowDataPacket => ({
-        ...r,
-        handoff:
-          typeof r.handoff === "string" ? JSON.parse(r.handoff) : r.handoff,
-      })),
+    events: rows.slice(0, 50).map((r): RowDataPacket => ({
+      ...r,
+      handoff:
+        typeof r.handoff === "string" ? JSON.parse(r.handoff) : r.handoff,
+    })),
     before: rows.length > 50 ? rows[49].id : null,
   };
 }

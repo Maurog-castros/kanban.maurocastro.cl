@@ -25,7 +25,7 @@ Base `https://kanban.maurocastro.cl/api/v1/boards`. Envía `Authorization: Beare
 | --- | --- | --- |
 | GET | raíz | Identidad, tableros permitidos, rol y política |
 | GET | /{slug} | Listas activas, tareas con revisión, miembros y columnas archivadas |
-| GET | /{slug}/history?list={id} | Actividad de la columna, incluidas entradas y salidas. Omite list para todo el tablero |
+| GET | /{slug}/history?list={id} | Actividad de la columna, incluidas entradas y salidas. Omite list para todo el tablero. Añade author={user_id} para filtrar por cuenta, incluso después de revocar su clave |
 | GET | /{slug}/cards/{id} | Tarjeta, columna y eventos, incluso si está archivada |
 | POST | /{slug}/cards | Crea con list, card.title y handoff |
 | PATCH | /{slug}/cards/{id} | Actualiza con revision, handoff y opcionalmente list o card. Sin otros campos documenta un avance |

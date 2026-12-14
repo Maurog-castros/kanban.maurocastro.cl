@@ -9,7 +9,7 @@ export default async function Agents() {
   const user = await owner(),
     db = getDb();
   const [rows] = await db.execute<RowDataPacket[]>(
-    "SELECT id,name FROM boards WHERE owner_id=? AND archived_at IS NULL ORDER BY name",
+    "SELECT id,name,slug FROM boards WHERE owner_id=? AND archived_at IS NULL ORDER BY name",
     [user],
   );
   const [agents] = await db.execute<RowDataPacket[]>(
@@ -18,7 +18,11 @@ export default async function Agents() {
  WHERE a.owner_id=? ORDER BY a.user_id DESC`,
     [user],
   );
-  const boards = rows.map((b) => ({ id: Number(b.id), name: String(b.name) }));
+  const boards = rows.map((b) => ({
+    id: Number(b.id),
+    name: String(b.name),
+    slug: String(b.slug),
+  }));
   const date = (stamp: number) =>
     new Date(stamp * 1000).toLocaleString("es-CL", {
       timeZone: "America/Santiago",

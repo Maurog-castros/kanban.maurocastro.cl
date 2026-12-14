@@ -1,4 +1,5 @@
 "use client";
+import { AgentBadge } from "./identity";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import {
@@ -40,7 +41,7 @@ export function AgentPanel({
   manage,
   policy,
 }: {
-  boards: { id: number; name: string }[];
+  boards: { id: number; name: string; slug: string }[];
   agents: Agent[];
   policy: Record<string, string>;
   manage: (data: FormData) => Promise<{ key: string; error: string }>;
@@ -172,19 +173,39 @@ export function AgentPanel({
           </section>
         )}
         {agents.map((a) => (
-          <section key={a.id} className={s.row}>
+          <section key={a.id} id={"agent-" + a.id} className={s.row}>
             <div>
               <h2>
+                <AgentBadge id={a.id} />
                 {a.name}{" "}
                 <small className={a.revoked ? s.off : s.on}>
                   {a.revoked ? "Revocada" : "Activa"}
                 </small>
               </h2>
               <p>
-                #{a.id} · {boards.filter((b) => a.roles[b.id]).length} tableros
-                · Emitida el {a.issued}
+                {boards.filter((b) => a.roles[b.id]).length} tableros · Emitida
+                el {a.issued}
               </p>
               <p>Último uso · {a.last}</p>
+              <div className={s.grants}>
+                {boards
+                  .filter((b) => a.roles[b.id])
+                  .map((b) => (
+                    <Link
+                      key={b.id}
+                      href={
+                        "/boards/" +
+                        encodeURIComponent(b.slug) +
+                        "/history?author=" +
+                        a.id
+                      }
+                      title="Ver actividad de este agente en el tablero"
+                    >
+                      {b.name} ·{" "}
+                      {a.roles[b.id] === "editor" ? "Edición" : "Lectura"} ↗
+                    </Link>
+                  ))}
+              </div>
             </div>
             <div className={s.actions}>
               <button onClick={() => open("access", a)}>
@@ -205,7 +226,9 @@ export function AgentPanel({
           </section>
         ))}
         <p>
-          Horarios de Chile continental. Cada cuenta admite una clave activa.
+          Horarios de Chile continental. Cada cuenta tiene una clave propia. Al
+          rotarla se conserva el historial. Crea otra cuenta para identificar a
+          un agente distinto.
         </p>
         <section id="guia">
           <h2>
@@ -299,7 +322,7 @@ export function AgentPanel({
             >
               {mode === "create" && (
                 <label className={s.alias}>
-                  Nombre opcional
+                  Nombre del agente (opcional)
                   <input
                     name="alias"
                     maxLength={60}

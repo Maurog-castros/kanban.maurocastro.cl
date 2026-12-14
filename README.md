@@ -87,8 +87,6 @@ Los comandos actuales son `list`, `save`, `move` y `archive`. No escriba tablas 
 
 ## Modelo de datos
 
-La [guía de agentes](AGENT_API.md) explica la asignación de cuentas, permisos, API y política de continuidad.
-
 Las migraciones viven en `database/migrations` y se aplican en orden.
 
 | Tabla | Responsabilidad |
@@ -173,7 +171,7 @@ lib/
 ├── db.ts                     # Pool MySQL singleton
 └── session.ts                # Lectura segura de sesión
 database/
-├── migrations/001..009       # Esquema incremental
+├── migrations/001..008       # Esquema incremental
 └── setup.mjs                 # Bootstrap inicial
 .github/workflows/
 └── deploy-production.yml     # CI/CD
@@ -224,7 +222,6 @@ mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/005_card_media.
 mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/006_card_visits.sql
 mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/007_board_invitations.sql
 mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/008_workspace_settings.sql
-mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/009_agents.sql
 ```
 
 Después del primer login, `database/setup.mjs` puede crear el workspace y tableros iniciales:
