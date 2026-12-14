@@ -231,3 +231,191 @@
     margin-left: 0;
   }
 }
+.sheet .veil {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+}
+.sheet .pop {
+  position: fixed;
+  width: min(310px, calc(100vw - 16px));
+  max-height: min(620px, calc(100dvh - 90px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+  box-shadow: 0 10px 32px #0008;
+  background: #2c2d30;
+  padding: 13px;
+  overflow-wrap: anywhere;
+}
+.kb .sheet .pop,
+.kb .sheet .pop form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  gap: 10px;
+  white-space: normal;
+  font-size: 13px;
+}
+.pop strong {
+  text-align: center;
+  line-height: 28px;
+  color: #b9bbc1;
+}
+.kb .sheet .pop strong button {
+  float: right;
+  padding: 1px 7px;
+  border: 0;
+  font-size: 18px;
+}
+.sheet .pop small {
+  display: block;
+  color: #b4b6be;
+  font-size: 12px;
+}
+.kb .sheet .option,
+.kb .sheet .tools button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 7px;
+}
+.kb .sheet .option {
+  border: 0;
+  padding: 5px;
+}
+.option svg {
+  flex-shrink: 0;
+  padding: 8px;
+  border: 1px solid #45464a;
+  border-radius: 5px;
+  box-sizing: content-box;
+}
+.kb .pop input {
+  background: #222327;
+  border-color: #777981;
+  padding: 9px;
+}
+.pop input:focus {
+  outline: 2px solid #8abaff;
+}
+.choose {
+  position: relative;
+  display: block;
+  padding: 7px 10px;
+  border: 1px solid #505156;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.choose input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.choose:focus-within {
+  outline: 2px solid #8abaff;
+}
+.sizes,
+.gallery,
+.palette {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.palette button {
+  height: 34px;
+}
+.sizes {
+  grid-template-columns: 1fr 1fr;
+}
+.gallery {
+  grid-template-columns: repeat(3, 1fr);
+}
+.kb .sheet .sizes button,
+.kb .sheet .gallery button {
+  height: 64px;
+  padding: 0;
+  display: flex;
+  align-items: end;
+}
+.sizes span {
+  width: 100%;
+  padding: 4px;
+  color: white;
+}
+.kb .sheet .pop button[aria-pressed="true"] {
+  outline: 2px solid #85b8ff;
+}
+.sheet .face {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  padding: 0;
+  background: #425987 center/cover;
+  vertical-align: middle;
+}
+.sheet .event > div {
+  min-width: 0;
+  flex: 1;
+}
+.kb .sheet .event button {
+  padding: 2px 6px;
+  font-size: 12px;
+  border: 0;
+  text-decoration: underline;
+  color: #bec2cc;
+  vertical-align: middle;
+}
+.sheet .event a {
+  color: #90c2ff;
+  font-size: 12px;
+  text-decoration: underline;
+}
+.sheet .event:target {
+  outline: 1px solid #85b8ff;
+}
+.bubble {
+  margin: 5px 0;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: #242528;
+}
+.kb .sheet .editor textarea {
+  min-height: 210px;
+  margin: 6px 0;
+}
+.editor details {
+  margin-top: 8px;
+  color: #b7c8db;
+  cursor: pointer;
+}
+.markdown img {
+  max-width: 100%;
+}
+.markdown a {
+  color: #8bbcff;
+  text-decoration: underline;
+}
+.markdown pre {
+  overflow: auto;
+}
+.sheet .headline input[type="checkbox"] {
+  clip-path: circle(50%);
+  outline: 1px solid #bbb;
+}
+.sheet .bodyCard,
+.sheet aside,
+.pop {
+  scrollbar-width: thin;
+  scrollbar-color: #67686c transparent;
+}
+@media (max-height: 560px) {
+  .sheet .pop {
+    top: 8px !important;
+  }
+}

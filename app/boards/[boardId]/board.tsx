@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import type { Lane, Card } from "@/lib/board";
 import { change } from "../actions";
 import "./board.css";
-import { DetailView } from "./detail";
+import { coverStyle, DetailView } from "./detail";
 
 export default function Board({
   slug,
@@ -20,6 +20,24 @@ export default function Board({
     [busy, pending] = useState(false),
     [error, report] = useState("");
   const [edit, open] = useState<{ lane?: Lane; card?: Card } | null>(null);
+  const [now, tick] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => tick(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("card");
+    for (const lane of initial) {
+      const card = lane.cards.find((c) => c.id === id);
+      if (card) {
+        queueMicrotask(() => {
+          open({ lane, card });
+          dialog.current?.showModal();
+        });
+        break;
+      }
+    }
+  }, [initial]);
   const dialog = useRef<HTMLDialogElement>(null);
   const drag = useRef<{ id: string; card: boolean } | null>(null);
   async function submit(a: Parameters<typeof change>[1]) {
@@ -104,6 +122,16 @@ export default function Board({
                     .toLowerCase()
                     .includes(query.trim().toLowerCase()) && (
                     <article
+                      style={
+                        card.detail?.full && coverStyle(card.detail)
+                          ? {
+                              background:
+                                "linear-gradient(#0005,#0009)," +
+                                coverStyle(card.detail),
+                              color: "white",
+                            }
+                          : {}
+                      }
                       key={card.id}
                       draggable={!busy}
                       onDragStart={(e) => {
@@ -125,8 +153,42 @@ export default function Board({
                         }
                       />
                       <button onClick={() => show(lane, card)}>
+                        {!card.detail?.full && coverStyle(card.detail) && (
+                          <span
+                            style={{
+                              display: "block",
+                              borderRadius: 5,
+                              height: card.detail?.image ? 90 : 30,
+                              background: coverStyle(card.detail),
+                              marginBottom: 6,
+                            }}
+                          />
+                        )}
+                        {!card.completed &&
+                          card.due &&
+                          card.detail?.reminder != null &&
+                          card.detail.reminder >= 0 &&
+                          Date.parse(
+                            card.due + "T" + (card.detail.time || "23:59"),
+                          ) -
+                            card.detail.reminder * 60000 <=
+                            now && (
+                            <small>
+                              🔔 Recordatorio · {card.due} {card.detail.time}
+                            </small>
+                          )}
                         {card.detail?.labels.map((i) => (
-                          <i key={i} className={"tag tag" + i} />
+                          <i
+                            style={{
+                              background: coverStyle({
+                                ...card.detail!,
+                                cover: i,
+                                image: "",
+                              }),
+                            }}
+                            key={i}
+                            className={"tag tag" + i}
+                          />
                         ))}
                         {card.title}
                         {card.detail?.checks.map((g, i) => (

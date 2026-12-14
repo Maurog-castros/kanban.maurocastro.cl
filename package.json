@@ -9,11 +9,13 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "lucide-react": "^1.91.0",
     "mysql2": "3.26.6",
     "next": "16.5.1",
     "next-auth": "4.24.15",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
