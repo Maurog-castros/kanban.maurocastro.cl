@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState, useRef } from "react";
+import { Fragment, useEffect, useState, useRef } from "react";
 import type { Lane, Card } from "@/lib/board";
 import { change } from "../actions";
 import "./board.css";
@@ -39,7 +39,15 @@ export default function Board({
     }
   }, [initial]);
   const dialog = useRef<HTMLDialogElement>(null);
-  const drag = useRef<{ id: string; card: boolean } | null>(null);
+  const drag = useRef<{ id: string; card: boolean; height?: number } | null>(
+    null,
+  );
+  const [dragOver, setDragOver] = useState<{
+    list: string;
+    index: number;
+    id: string;
+    height: number;
+  } | null>(null);
   async function submit(a: Parameters<typeof change>[1]) {
     if (busy) return;
     pending(true);
@@ -67,10 +75,28 @@ export default function Board({
   }
   function drop(index: number, list?: string) {
     const d = drag.current;
+    setDragOver(null);
     if (d && d.card === !!list) {
       drag.current = null;
       submit({ type: "move", id: d.id, index, list });
     }
+  }
+  function cardTarget(list: string, index: number) {
+    const d = drag.current;
+    if (!d?.card) return;
+    setDragOver((current) => {
+      const next = {
+        list,
+        index,
+        id: d.id,
+        height: d.height || 54,
+      };
+      return current?.list === list &&
+        current.index === index &&
+        current.id === d.id
+        ? current
+        : next;
+    });
   }
   const t = edit?.card,
     l = edit?.lane;
@@ -97,8 +123,14 @@ export default function Board({
           <section
             key={lane.id}
             draggable={!busy}
-            onDragStart={() => (drag.current = { id: lane.id, card: false })}
-            onDragEnd={() => (drag.current = null)}
+            onDragStart={() => {
+              setDragOver(null);
+              drag.current = { id: lane.id, card: false };
+            }}
+            onDragEnd={() => {
+              drag.current = null;
+              setDragOver(null);
+            }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={() => drop(i)}
           >
@@ -114,32 +146,77 @@ export default function Board({
             </h2>
             <div
               className="tasks"
-              onDrop={() => drop(lane.cards.length, lane.id)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (e.target === e.currentTarget)
+                  cardTarget(lane.id, lane.cards.length);
+              }}
+              onDrop={(e) => {
+                e.stopPropagation();
+                drop(dragOver?.list === lane.id ? dragOver.index : lane.cards.length, lane.id);
+              }}
             >
               {lane.cards.map(
                 (card, j) =>
                   card.title
                     .toLowerCase()
                     .includes(query.trim().toLowerCase()) && (
-                    <article
-                      style={
-                        card.detail?.full && coverStyle(card.detail)
-                          ? {
-                              background:
-                                "linear-gradient(#0005,#0009)," +
-                                coverStyle(card.detail),
-                              color: "white",
-                            }
-                          : {}
-                      }
-                      key={card.id}
-                      draggable={!busy}
-                      onDragStart={(e) => {
-                        e.stopPropagation();
-                        drag.current = { id: card.id, card: true };
-                      }}
-                      onDrop={() => drop(j, lane.id)}
-                    >
+                    <Fragment key={card.id}>
+                      {dragOver?.list === lane.id &&
+                        dragOver.index === j &&
+                        dragOver.id !== card.id && (
+                          <div
+                            className="cardDropPlaceholder"
+                            style={{ height: dragOver.height }}
+                            aria-hidden="true"
+                          />
+                        )}
+                      <article
+                        className={dragOver?.id === card.id ? "dragging" : ""}
+                        style={
+                          card.detail?.full && coverStyle(card.detail)
+                            ? {
+                                background:
+                                  "linear-gradient(#0005,#0009)," +
+                                  coverStyle(card.detail),
+                                color: "white",
+                              }
+                            : {}
+                        }
+                        draggable={!busy}
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          e.dataTransfer.effectAllowed = "move";
+                          drag.current = {
+                            id: card.id,
+                            card: true,
+                            height: e.currentTarget.getBoundingClientRect().height,
+                          };
+                          setDragOver({
+                            list: lane.id,
+                            index: j,
+                            id: card.id,
+                            height: drag.current.height || 54,
+                          });
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          cardTarget(
+                            lane.id,
+                            e.clientY < rect.top + rect.height / 2 ? j : j + 1,
+                          );
+                        }}
+                        onDrop={(e) => {
+                          e.stopPropagation();
+                          drop(dragOver?.index ?? j, lane.id);
+                        }}
+                        onDragEnd={() => {
+                          drag.current = null;
+                          setDragOver(null);
+                        }}
+                      >
                       <input
                         type="checkbox"
                         aria-label={"Completar " + card.title}
@@ -216,9 +293,19 @@ export default function Board({
                           </small>
                         )}
                       </button>
-                    </article>
+                      </article>
+                    </Fragment>
                   ),
               )}
+              {dragOver?.list === lane.id &&
+                dragOver.index >= lane.cards.length &&
+                dragOver.id !== lane.cards.at(-1)?.id && (
+                  <div
+                    className="cardDropPlaceholder"
+                    style={{ height: dragOver.height }}
+                    aria-hidden="true"
+                  />
+                )}
             </div>
             <button
               className="plus"

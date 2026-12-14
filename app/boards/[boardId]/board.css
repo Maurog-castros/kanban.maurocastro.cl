@@ -112,6 +112,18 @@
   margin: 3px 0 8px;
   padding: 3px 6px;
   gap: 0;
+  transition: opacity 120ms ease;
+}
+.kb article.dragging {
+  opacity: 0.35;
+}
+.cardDropPlaceholder {
+  box-sizing: border-box;
+  margin: 3px 0 8px;
+  border: 2px dashed #88baff99;
+  border-radius: 9px;
+  background: #88baff18;
+  transition: height 90ms ease;
 }
 .kb article button {
   flex: 1;
