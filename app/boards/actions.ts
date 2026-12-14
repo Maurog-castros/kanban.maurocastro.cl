@@ -5,13 +5,17 @@ import { getDb } from "@/lib/db";
 import { randomUUID, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import type { RowDataPacket } from "mysql2/promise";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { templates } from "@/lib/templates";
 
 function title(s: string, max = 160) {
   if (!s.trim() || s.length > max) throw Error("Título inválido");
   return s.trim();
 }
 export async function createBoard(data: FormData) {
+  const key = data.get("template");
+  const template = templates.find(t => t.id === key);
+  if (key !== null && !template) throw Error("Plantilla inválida");
   const user = await owner(),
     slug = randomBytes(13).toString("hex");
   const c = await getDb().getConnection();
@@ -21,14 +25,30 @@ export async function createBoard(data: FormData) {
       "SELECT id FROM workspaces WHERE owner_id=? AND archived_at IS NULL LIMIT 1",
       [user],
     );
-    await c.execute(
-      "INSERT INTO boards(public_id,workspace_id,owner_id,slug,name) VALUES(?,?,?,?,?)",
-      [slug, w.id, user, slug, title(String(data.get("name") || ""))],
+    const [board] = await c.execute<ResultSetHeader>(
+      "INSERT INTO boards(public_id,workspace_id,owner_id,slug,name,background_value) VALUES(?,?,?,?,?,?)",
+      [slug, w.id, user, slug, title(String(data.get("name") || "")), template?.palette ?? "ocean"],
     );
     await c.execute(
-      "INSERT INTO board_members(board_id,user_id,role) VALUES(LAST_INSERT_ID(),?,'owner')",
-      [user],
+      "INSERT INTO board_members(board_id,user_id,role) VALUES(?,?,'owner')",
+      [board.insertId, user],
     );
+    if (template) {
+      const lists = template.lists.map(([name, ...cards], position) => ({
+        id: randomUUID(), name, position, cards,
+      }));
+      await c.query("INSERT INTO board_lists(id,board_id,title,position) VALUES ?", [
+        lists.map(l => [l.id, board.insertId, l.name, l.position]),
+      ]);
+      if (data.has("examples")) {
+        const rows = lists.flatMap(l => l.cards.map((name, position) =>
+          [randomUUID(), l.id, name, "", position],
+        ));
+        if (rows.length) await c.query(
+          "INSERT INTO cards(id,list_id,title,description,position) VALUES ?", [rows],
+        );
+      }
+    }
     await c.commit();
   } catch (e) {
     await c.rollback();
