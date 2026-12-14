@@ -14,12 +14,7 @@ type Board = {
   recent: boolean;
 };
 
-const initialBoards: Board[] = [
-  { id: "producto", name: "Producto 2027", description: "Roadmap y prioridades", palette: "violet", starred: true, recent: true },
-  { id: "operaciones", name: "Operaciones", description: "Procesos semanales", palette: "ocean", starred: true, recent: true },
-  { id: "personal", name: "Mi semana", description: "Enfoque personal", palette: "sunset", starred: false, recent: true },
-  { id: "ideas", name: "Ideas y oportunidades", description: "Bandeja de exploración", palette: "mint", starred: false, recent: true },
-];
+import {createBoard,star} from "./actions";
 
 function Icon({ name, size = 20 }: { name: "grid" | "home" | "template" | "search" | "plus" | "bell" | "clock" | "star" | "users" | "settings" | "menu" | "close"; size?: number }) {
   const paths: Record<typeof name, React.ReactNode> = {
@@ -43,18 +38,17 @@ function BoardCard({ board, onStar }: { board: Board; onStar: (id: string) => vo
   return (
     <article className={`${styles.boardCard} ${styles[board.palette]}`}>
       <header>
-        <h3><Link className={styles.cardLink} href={`/boards/${board.id}`}>{board.name}</Link></h3>
+        <h3><Link prefetch={false} className={styles.cardLink} href={`/boards/${board.id}`}>{board.name}</Link></h3>
         <button className={styles.starButton} type="button" onClick={() => onStar(board.id)} aria-label={board.starred ? `Quitar ${board.name} de favoritos` : `Marcar ${board.name} como favorito`} aria-pressed={board.starred}>
           <Icon name="star" size={18} />
         </button>
       </header>
       <p>{board.description}</p>
-      <footer><span>MK</span><span>Actualizado hoy</span></footer>
     </article>
   );
 }
 
-export function BoardsDashboard() {
+export function BoardsDashboard({initialBoards}:{initialBoards:Board[]}) {
   const [boards, setBoards] = useState(initialBoards);
   const [query, setQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -63,7 +57,8 @@ export function BoardsDashboard() {
   const starred = filtered.filter((board) => board.starred);
   const recent = filtered.filter((board) => board.recent);
 
-  function toggleStar(id: string) {
+  async function toggleStar(id: string) {
+    await star(id,!boards.find(b=>b.id===id)?.starred);
     setBoards((current) => current.map((board) => board.id === id ? { ...board, starred: !board.starred } : board));
   }
 
@@ -128,9 +123,9 @@ export function BoardsDashboard() {
         <div className={styles.dialogBackdrop} role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setCreateOpen(false); }}>
           <section className={styles.createDialog} role="dialog" aria-modal="true" aria-labelledby="create-title">
             <button className={styles.dialogClose} type="button" onClick={() => setCreateOpen(false)} aria-label="Cerrar"><Icon name="close"/></button>
-            <p className={styles.eyebrow}>NUEVO ESPACIO</p><h2 id="create-title">Crear un tablero</h2><p>La creación se conectará a la base de datos en la siguiente etapa funcional.</p>
-            <label>Nombre del tablero<input type="text" placeholder="Ej. Plan de lanzamiento" autoFocus /></label>
-            <div><button type="button" onClick={() => setCreateOpen(false)}>Cancelar</button><button type="button" disabled>Crear tablero</button></div>
+            <h2 id="create-title">Crear un tablero privado</h2>
+            <form action={createBoard}><label>Nombre del tablero<input name="name" required maxLength={160} autoFocus /></label>
+            <button className={styles.createTop}>Crear tablero</button></form>
           </section>
         </div>
       )}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { getSafeSession } from "@/lib/session";
+import { owner } from "@/lib/board";
+import { getDb } from "@/lib/db";
+import type { RowDataPacket } from "mysql2/promise";
 import { BoardsDashboard } from "./boards-dashboard";
 
 export const metadata: Metadata = {
@@ -9,11 +10,21 @@ export const metadata: Metadata = {
 };
 
 export default async function BoardsPage() {
-  const session = await getSafeSession();
-
-  if (!session?.user?.email) {
-    redirect("/login");
-  }
-
-  return <BoardsDashboard />;
+  const user = await owner();
+  const [rows] = await getDb().execute<RowDataPacket[]>(
+    "SELECT b.slug,b.name,b.description,b.background_value,s.board_id starred,v.last_viewed_at recent FROM boards b LEFT JOIN board_stars s ON s.board_id=b.id AND s.user_id=b.owner_id LEFT JOIN board_visits v ON v.board_id=b.id AND v.user_id=b.owner_id WHERE b.owner_id=? AND b.archived_at IS NULL ORDER BY recent DESC,b.id",
+    [user],
+  );
+  return (
+    <BoardsDashboard
+      initialBoards={rows.map((r) => ({
+        id: r.slug,
+        name: r.name,
+        description: r.description || "",
+        palette: r.background_value,
+        starred: !!r.starred,
+        recent: !!r.recent,
+      }))}
+    />
+  );
 }
