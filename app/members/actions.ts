@@ -12,12 +12,12 @@ export async function createInvitation(data: FormData) {
   const token = randomBytes(32).toString("hex"), hash = createHash("sha256").update(token).digest("hex"), c = await getDb().getConnection();
   try {
     await c.beginTransaction();
-    const [[board]] = await c.execute<RowDataPacket[]>("SELECT id FROM boards WHERE slug=? AND owner_id=? AND archived_at IS NULL FOR UPDATE", [slug, user]);
+    const [[board]] = await c.execute<RowDataPacket[]>("SELECT b.id,COALESCE(s.invitation_expiry_days,7) expiry_days FROM boards b LEFT JOIN workspace_settings s ON s.workspace_id=b.workspace_id WHERE b.slug=? AND b.owner_id=? AND b.archived_at IS NULL FOR UPDATE", [slug, user]);
     if (!board) throw Error("Tablero inexistente");
     const [[member]] = await c.execute<RowDataPacket[]>("SELECT 1 FROM board_members m JOIN users u ON u.id=m.user_id WHERE m.board_id=? AND u.email=?", [board.id, email]);
     if (member) throw Error("Ese correo ya participa en el tablero");
     await c.execute("UPDATE board_invitations SET expires_at=NOW() WHERE board_id=? AND email=? AND accepted_at IS NULL AND expires_at>NOW()", [board.id, email]);
-    await c.execute("INSERT INTO board_invitations(id,board_id,email,role,token_hash,invited_by,expires_at) VALUES(?,?,?,?,?,?,DATE_ADD(NOW(),INTERVAL 7 DAY))", [randomUUID(), board.id, email, role, hash, user]);
+    await c.execute("INSERT INTO board_invitations(id,board_id,email,role,token_hash,invited_by,expires_at) VALUES(?,?,?,?,?,?,DATE_ADD(NOW(),INTERVAL ? DAY))", [randomUUID(), board.id, email, role, hash, user, Number(board.expiry_days)]);
     await c.commit();
   } catch (error) { await c.rollback(); throw error; } finally { c.release(); }
   redirect(`/members?board=${encodeURIComponent(slug)}&created=${token}`);

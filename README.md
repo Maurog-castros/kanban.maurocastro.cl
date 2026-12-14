@@ -171,7 +171,7 @@ lib/
 ├── db.ts                     # Pool MySQL singleton
 └── session.ts                # Lectura segura de sesión
 database/
-├── migrations/001..007       # Esquema incremental
+├── migrations/001..008       # Esquema incremental
 └── setup.mjs                 # Bootstrap inicial
 .github/workflows/
 └── deploy-production.yml     # CI/CD
@@ -221,6 +221,7 @@ mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/004_card_detail
 mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/005_card_media.sql
 mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/006_card_visits.sql
 mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/007_board_invitations.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/008_workspace_settings.sql
 ```
 
 Después del primer login, `database/setup.mjs` puede crear el workspace y tableros iniciales:
