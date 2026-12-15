@@ -1,13 +1,15 @@
 import { useState } from "react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import {
+  Archive,
   ArrowLeft,
   Check,
   Ellipsis,
   Image as Photo,
   Info,
   Link2,
-  Lock,
+  Globe, Lock, User,
   Printer,
   Star,
   Users,
@@ -17,12 +19,17 @@ import {
 } from "lucide-react";
 import { background, colors, photos } from "@/lib/backgrounds";
 import type { Lane } from "@/lib/board";
+import { setArchived } from "../archive";
+import { changeAccess } from "./access";
+import type { BoardMember } from "@/lib/board";
 import { star } from "../actions";
 import { saveBackground } from "./background";
 export type Preferences = {
+  boardId: number;
   palette: string;
   starred: boolean;
   owner: boolean;
+  admin: boolean;
   description: string;
   visibility: string;
 };
@@ -30,6 +37,7 @@ export function BoardMenu({
   slug,
   name,
   lists,
+  people,
   preferences: p,
   palette,
   onChange,
@@ -37,6 +45,7 @@ export function BoardMenu({
   slug: string;
   name: string;
   lists: Lane[];
+  people: BoardMember[];
   preferences: Preferences;
   palette: string;
   onChange: (key: string) => void;
@@ -58,7 +67,8 @@ export function BoardMenu({
     busy(true);
     try {
       await action();
-    } catch {
+    } catch (error) {
+      unstable_rethrow(error);
       notify("No se pudo completar la acción.");
     } finally {
       busy(false);
@@ -88,6 +98,15 @@ export function BoardMenu({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  const published = p.visibility === "Pública";
+  const Visibility = published ? Globe : p.visibility === "Privada" ? Lock : Users;
+  const peopleOnly = people.filter(m => !m.agentId);
+  function copyLink() {
+    run(async () => {
+      await navigator.clipboard.writeText(location.origin + location.pathname);
+      notify(published ? "Enlace público copiado." : "Enlace copiado. Solo para miembros.");
+    });
+  }
   const gallery = view === "Fotos";
   const options = (gallery ? photos : colors).filter(([title]) =>
     title.toLowerCase().includes(filter.trim().toLowerCase()),
@@ -97,7 +116,7 @@ export function BoardMenu({
       <button disabled={pending} aria-label={label} onClick={toggle}>
         {icon}
       </button>
-      <Lock size={16} aria-label={p.visibility} />
+      <Visibility size={16} aria-label={p.visibility} />
       {p.owner && (
         <Link className="share" href={members}>
           <Users size={16} />
@@ -141,10 +160,9 @@ export function BoardMenu({
               <Info />
               Acerca de este tablero
             </button>
-            <div className="visibility">
-              <Lock />
-              Visibilidad: {p.visibility}
-            </div>
+            <button disabled={!p.admin} onClick={() => go("Cambiar visibilidad")}>
+              <Visibility /> Visibilidad: {p.visibility}
+            </button>
             <button onClick={() => go("Imprimir, exportar y compartir")}>
               <Download />
               Imprimir, exportar y compartir
@@ -160,6 +178,10 @@ export function BoardMenu({
                   <Settings />
                   Configuración del espacio
                 </Link>
+              </>
+            )}
+            {p.admin && (
+              <>
                 <button onClick={() => go("Cambiar fondo")}>
                   <i style={{ background: background(palette, 400) }} />
                   Cambiar fondo
@@ -167,14 +189,66 @@ export function BoardMenu({
               </>
             )}
             <hr />
+            {p.admin && <button disabled={pending} onClick={() => {
+              if (confirm("¿Archivar este tablero para todos los miembros? Se ocultará del inicio y se suspenderá el acceso hasta restaurarlo desde Archivados.")) {
+                run(() => setArchived(p.boardId, true));
+              }
+            }}>
+              <Archive /> Archivar tablero
+            </button>}
             <Link href="/boards">
               <ArrowLeft />
               Cambiar de tablero
             </Link>
           </>
+        ) : view === "Cambiar visibilidad" ? (
+          <>
+            {([
+              ["private", "Privada", Lock, "Solo los miembros pueden ver este tablero."],
+              ["public", "Pública", Globe, "Cualquiera con el enlace puede leer las listas, tarjetas, descripciones y fechas. Solo los miembros con permiso pueden editar."]
+            ] as const).map(([value, title, Icon, help]) =>
+              <button key={value} className="accessChoice" disabled={pending || p.visibility === title}
+                aria-pressed={p.visibility === title}
+                onClick={() => run(async () => {
+                  if (value === "public" && !confirm("¿Publicar las listas, tarjetas, descripciones y fechas en Internet?")) return;
+                  await changeAccess(slug, value);
+                  notify("Visibilidad actualizada.");
+                })}>
+                <Icon color={value === "public" ? "#26c997" : "#ff745c"}/>
+                <span>{title}<small>{help}</small></span>
+                {p.visibility === title && <Check/>}
+              </button>)}
+            {published && <button onClick={copyLink}><Link2/>Copiar enlace público</button>}
+          </>
         ) : view === "Acerca de este tablero" ? (
           <div>
-            <strong>{name}</strong>
+            <h2><User/> Administradores del tablero</h2>
+            {peopleOnly.filter(m => ["owner","admin"].includes(m.role)).map(m =>
+              <div className="adminRow" key={m.id}>
+                <i style={m.avatar ? {backgroundImage: "url("+JSON.stringify(m.avatar)+")"} : {}}>{!m.avatar && m.name[0]}</i>
+                <span>{m.name}<small>{m.role === "owner" ? "Propietario" : "Administrador"}</small></span>
+                {p.owner && m.role === "admin" && <select aria-label={"Rol de "+m.name} value="admin" disabled={pending}
+                  onChange={e => {
+                    const role = e.target.value === "editor" ? "editor" : "viewer";
+                    run(() => changeAccess(slug, role, m.id));
+                  }}>
+                  <option value="admin">Admin</option><option value="editor">Editor</option><option value="viewer">Lector</option>
+                </select>}
+              </div>)}
+            {p.owner && <>
+              <select aria-label="Asignar administrador" disabled={pending} value="" onChange={e => {
+                const id = Number(e.target.value);
+                run(() => changeAccess(slug, "admin", id));
+              }}>
+                <option value="" disabled>Asignar administrador</option>
+                {peopleOnly.filter(m => ["editor","viewer"].includes(m.role)).map(m =>
+                  <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+              <p><Link href={members}>Invitar miembros</Link></p>
+              <small>Los administradores pueden editar el tablero, cambiar el fondo y hacerlo público.</small>
+            </>}
+            <hr/>
+            <strong>Descripción · {name}</strong>
             <p>{p.description}</p>
             {lists.length} listas ·{" "}
             {lists.reduce((n, l) => n + l.cards.length, 0)} tarjetas
@@ -189,16 +263,7 @@ export function BoardMenu({
               <Download />
               Exportar listas y tarjetas en JSON
             </button>
-            <button
-              onClick={() =>
-                run(async () => {
-                  await navigator.clipboard.writeText(
-                    location.origin + location.pathname,
-                  );
-                  notify("Enlace copiado. Solo para miembros.");
-                })
-              }
-            >
+            <button onClick={copyLink}>
               <Link2 />
               Copiar enlace
             </button>

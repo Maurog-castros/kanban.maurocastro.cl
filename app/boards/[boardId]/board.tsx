@@ -1,5 +1,7 @@
 "use client";
 import { AlignLeft, Clock, SquareCheck, Columns3 } from "lucide-react";
+import { FilterPanel } from "./filter-panel";
+import { emptyFilters, filterLists } from "./filters";
 import { Views } from "./views";
 import { background } from "@/lib/backgrounds";
 import { BoardMenu, type Preferences } from "./menu";
@@ -55,12 +57,14 @@ const animateLayoutChanges: AnimateLayoutChanges = (args) =>
   args.isSorting || args.wasDragging ? false : defaultAnimateLayoutChanges(args);
 
 export default function Board({
+  userId,
   slug,
   name,
   initial,
   preferences,
   members,
 }: {
+  userId: number;
   slug: string;
   name: string;
   initial: Lane[];
@@ -69,7 +73,7 @@ export default function Board({
 }) {
   const [palette, setPalette] = useState(preferences.palette);
   const [lists, set] = useState(initial),
-    [query, search] = useState(""),
+    [filters, setFilters] = useState(emptyFilters),
     [busy, pending] = useState(false),
     [saving, setSaving] = useState(0),
     [error, report] = useState("");
@@ -278,10 +282,10 @@ export default function Board({
     set(snapshot.current);
   }
 
-  const term = query.trim().toLowerCase();
+  const visible = filterLists(lists, filters, members, now);
   const dragged = active
     ? active.lane
-      ? lists.find((l) => laneKey(l.id) === active.id)
+      ? visible.find((l) => laneKey(l.id) === active.id)
       : lists.flatMap((l) => l.cards).find((c) => c.id === active.id)
     : undefined;
   const t = edit?.card,
@@ -300,8 +304,8 @@ export default function Board({
           type="search"
           placeholder="Buscar tarjetas"
           aria-label="Buscar tarjetas"
-          value={query}
-          onChange={(e) => search(e.target.value)}
+          value={filters.query}
+          onChange={(e) => setFilters({ ...filters, query: e.target.value })}
         />
         <button onClick={() => show()}>＋ Lista</button>
       </nav>
@@ -311,7 +315,10 @@ export default function Board({
         <small role="status">
           {busy || saving > 0 ? "Guardando…" : error}
         </small>
+        <FilterPanel filters={filters} update={setFilters} members={members} userId={userId}
+          count={visible.reduce((sum, lane) => sum + lane.cards.length, 0)} />
         <BoardMenu
+          people={members}
           slug={slug}
           name={name}
           lists={lists}
@@ -341,13 +348,13 @@ export default function Board({
             items={lists.map((lane) => laneKey(lane.id))}
             strategy={horizontalListSortingStrategy}
           >
-            {lists.map((lane) => (
+            {lists.map((lane, index) => (
               <SortableLane key={lane.id} lane={lane} disabled={busy}>
                 {(handle) => (
                   <>
                     <h2 {...handle}>
                       <button onClick={() => show(lane)}>{lane.title}</button>
-                      <small>{lane.cards.length}</small>
+                      <small>{visible[index].cards.length}</small>
                       <button
                         aria-label={"Opciones de " + lane.title}
                         onClick={() => show(lane)}
@@ -357,13 +364,11 @@ export default function Board({
                     </h2>
                     <div className="tasks">
                       <SortableContext
-                        items={lane.cards.map((c) => c.id)}
+                        items={visible[index].cards.map((c) => c.id)}
                         strategy={verticalListSortingStrategy}
                       >
-                        {lane.cards.map(
-                          (card) =>
-                            (!term ||
-                              card.title.toLowerCase().includes(term)) && (
+                        {visible[index].cards.map(
+                          (card) => (
                               <SortableCard
                                 key={card.id}
                                 id={card.id}

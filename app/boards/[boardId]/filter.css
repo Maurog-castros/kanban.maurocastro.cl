@@ -1,0 +1,88 @@
+.kb header .filterTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.kb header .filterTrigger[data-active="true"],
+.kb header .filterTrigger:has(+ :popover-open) {
+  background: #cce0ff;
+  color: #10284c;
+}
+#boardFilters {
+  position: fixed;
+  inset: min(105px, 15dvh) 10px auto auto;
+  margin: 0;
+  padding: 0;
+  width: min(366px, 100vw - 20px);
+  max-height: calc(100dvh - min(105px, 15dvh) - 12px);
+  border: 1px solid #454b55;
+  border-radius: 12px;
+  box-shadow: 0 10px 36px #0008;
+  background: #272a30;
+  color: #e0e4ec;
+  overflow: hidden;
+  font: 14px/20px system-ui;
+}
+#boardFilters:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+#boardFilters .filterTop, #boardFilters .filterBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+}
+#boardFilters .filterTop strong {
+  margin-inline: auto;
+  padding-left: 36px;
+  font-size: 16px;
+}
+#boardFilters .filterBottom {
+  border-top: 1px solid #454b55;
+}
+#boardFilters .filterBottom button { color: #99c5ff; }
+#boardFilters .filterBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 14px 18px;
+  scrollbar-width: thin;
+}
+#boardFilters fieldset {
+  padding: 0;
+  margin: 18px 0;
+  border: 0;
+  min-width: 0;
+}
+#boardFilters legend, #boardFilters .filterBody > label, #boardFilters p {
+  font-size: 12px;
+  color: #b7bfcd;
+  font-weight: 650;
+  margin: 4px 0;
+}
+#boardFilters p { font-weight: 400; }
+#boardFilters fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  min-height: 36px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+#boardFilters fieldset label:hover { background: #ffffff10; }
+#boardFilters label span {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+#boardFilters input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #91bcff;
+}
+#boardFilters :is(input[type="search"], select) {
+  width: 100%;
+  margin-top: 6px;
+}

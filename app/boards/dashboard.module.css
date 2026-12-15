@@ -91,3 +91,7 @@
   .welcome h1 { font-size: 2.05rem; }.sectionHeading > p { display: none; }.boardGrid { grid-template-columns: 1fr; }.boardCard,.newBoardCard { min-height: 9.6rem; }
   .workspaceSection > header { align-items: flex-start; }.createDialog { padding: 1.5rem; }
 }
+
+.restoreButton { display:inline-flex; align-items:center; gap:.45rem; border:1px solid #ffffff45; background:#101726cc; padding:.55rem .85rem; border-radius:.5rem; color:white; cursor:pointer; }
+.restoreButton:hover { background:#142a48; }
+.restoreButton:disabled { opacity:.6; cursor:wait; }

@@ -452,3 +452,13 @@
     color: black !important;
   }
 }
+
+.kb .boardMenu .accessChoice { align-items: flex-start; padding-block: 15px; }
+.accessChoice small, .adminRow small { display:block; margin-top:4px; font-weight:400; line-height:1.4; }
+.accessChoice[aria-pressed=true] { background:#ffffff0d; cursor:default; }
+.adminRow { display:flex; align-items:center; gap:10px; margin:16px 0; overflow-wrap:anywhere; }
+.kb .adminRow i { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:50%; background:#395889 center/cover; }
+.adminRow select { margin-left:auto; }
+.boardMenu select { max-width:100%; }
+.publicBoard article,.publicBoard > p { padding:12px; overflow-wrap:anywhere; white-space:pre-wrap; }
+.publicBoard > p { background:#10152099; max-height:20vh; overflow:auto; margin:0; }

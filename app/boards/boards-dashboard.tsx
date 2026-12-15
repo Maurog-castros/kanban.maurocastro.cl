@@ -1,5 +1,7 @@
 "use client";
 
+import { Archive, ArchiveRestore } from "lucide-react";
+import { setArchived } from "./archive";
 import { background } from "@/lib/backgrounds";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
@@ -8,6 +10,10 @@ import styles from "./dashboard.module.css";
 
 type Board = {
   id: string;
+  boardId: number;
+  archivedAt: string | null;
+  canRestore: boolean;
+  public: boolean;
   name: string;
   description: string;
   palette: string;
@@ -49,8 +55,23 @@ function BoardCard({ board, onStar }: { board: Board; onStar: (id: string) => vo
   );
 }
 
-export function BoardsDashboard({initialBoards}:{initialBoards:Board[]}) {
-  const [boards, setBoards] = useState(initialBoards);
+export function BoardsDashboard({initialBoards, archived}:{initialBoards:Board[]; archived:boolean}) {
+  const [activeBoards, setBoards] = useState(initialBoards);
+  const boards = archived ? initialBoards : activeBoards;
+  const [restoring, setRestoring] = useState<number | null>(null);
+  const [restoreError, setRestoreError] = useState("");
+  async function restore(board: Board) {
+    if (!confirm("¿Restaurar " + board.name + "? " + (board.public ? "Volverá a ser público." : "Recuperará sus permisos anteriores.") + " Los enlaces Gantt existentes volverán a funcionar.")) return;
+    setRestoring(board.boardId);
+    setRestoreError("");
+    try {
+      await setArchived(board.boardId, false);
+    } catch {
+      setRestoreError("No se pudo restaurar el tablero. Actualiza la página y revisa tus permisos.");
+    } finally {
+      setRestoring(null);
+    }
+  }
   const [query, setQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -80,7 +101,8 @@ export function BoardsDashboard({initialBoards}:{initialBoards:Board[]}) {
 
       <aside id="dashboard-sidebar" className={`${styles.sidebar} ${sidebarOpen ? styles.sidebarOpen : ""}`}>
         <nav aria-label="Principal">
-          <Link href="/boards" aria-current="page"><Icon name="grid"/><span>Tableros</span></Link>
+          <Link href="/boards" aria-current={archived ? undefined : "page"}><Icon name="grid"/><span>Tableros</span></Link>
+          <Link href="/boards?vista=archivados" aria-current={archived ? "page" : undefined}><Archive size={20}/><span>Archivados</span></Link>
           <Link href="/templates"><Icon name="template"/><span>Plantillas</span></Link>
           <Link href="/"><Icon name="home"/><span>Inicio</span></Link>
         </nav>
@@ -97,11 +119,28 @@ export function BoardsDashboard({initialBoards}:{initialBoards:Board[]}) {
 
       <main className={styles.main}>
         <div className={styles.welcome}>
-          <div><p className={styles.eyebrow}>VISTA GENERAL</p><h1>Buenos días, Mauro</h1><p>Retoma lo importante o empieza algo nuevo.</p></div>
+          <div><p className={styles.eyebrow}>VISTA GENERAL</p><h1>{archived ? "Tableros archivados" : "Buenos días, Mauro"}</h1><p>{archived ? "El propietario y los administradores pueden restaurar estos tableros." : "Retoma lo importante o empieza algo nuevo."}</p></div>
           <button type="button" onClick={() => setCreateOpen(true)}><Icon name="plus"/><span>Nuevo tablero</span></button>
         </div>
 
-        {query && filtered.length === 0 ? (
+        {restoreError && <p role="alert">{restoreError}</p>}
+        {archived && !boards.length ? (
+          <section className={styles.emptyState}><Archive/><h2>No tienes tableros archivados</h2><Link href="/boards">Volver a tableros</Link></section>
+        ) : archived && filtered.length ? (
+          <div className={styles.boardGrid}>
+            {filtered.map(board => (
+              <article key={board.boardId} className={styles.boardCard} style={{background: background(board.palette,600)}}>
+                <header><h3>{board.name}</h3><Archive size={18}/></header>
+                <p>Archivado el {board.archivedAt}</p>
+                {board.canRestore && <footer>
+                  <button className={styles.restoreButton} disabled={restoring !== null} onClick={() => restore(board)}>
+                    <ArchiveRestore size={16}/>{restoring === board.boardId ? "Restaurando…" : "Restaurar"}
+                  </button>
+                </footer>}
+              </article>
+            ))}
+          </div>
+        ) : query && filtered.length === 0 ? (
           <section className={styles.emptyState} aria-live="polite"><Icon name="search" size={28}/><h2>No encontramos tableros</h2><p>Prueba con otro nombre o limpia la búsqueda.</p><button type="button" onClick={() => setQuery("")}>Limpiar búsqueda</button></section>
         ) : (
           <>
