@@ -1,0 +1,59 @@
+.views-menu {
+  position: relative;
+}
+.views-menu > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: #0b111c80;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.views-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.views-menu > summary:hover,
+.views-menu[open] > summary {
+  background: #394354;
+}
+.views-menu > nav {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: 2px !important;
+  min-width: 220px;
+  padding: 8px !important;
+  border: 1px solid #3a4352;
+  border-radius: 10px;
+  background: #22272f !important;
+  box-shadow: 0 12px 32px #0009;
+}
+.views-menu > nav b {
+  padding: 4px 8px 8px;
+  text-align: center;
+  color: #aeb8c8;
+  font-weight: 650;
+}
+.views-menu > nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.views-menu > nav a:hover {
+  background: #394354;
+}
+.views-menu > nav a[aria-current="page"] {
+  background: #88baff26;
+  color: #88baff;
+}

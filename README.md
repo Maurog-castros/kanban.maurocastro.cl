@@ -105,6 +105,8 @@ Las migraciones viven en `database/migrations` y se aplican en orden.
 | `card_files` | Adjuntos binarios privados |
 | `card_reactions` | Reacciones a comentarios |
 | `card_visits` | Última visita de una tarjeta por usuario |
+| `card_dependencies` | Dependencias fin→inicio de la vista Gantt |
+| `board_shares` | Hash del link público de solo lectura (`/share/<token>`) |
 
 ```text
 users 1──N workspaces 1──N boards 1──N board_lists 1──N cards
@@ -171,7 +173,7 @@ lib/
 ├── db.ts                     # Pool MySQL singleton
 └── session.ts                # Lectura segura de sesión
 database/
-├── migrations/001..008       # Esquema incremental
+├── migrations/001..012       # Esquema incremental
 └── setup.mjs                 # Bootstrap inicial
 .github/workflows/
 └── deploy-production.yml     # CI/CD
@@ -222,6 +224,10 @@ mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/005_card_media.
 mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/006_card_visits.sql
 mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/007_board_invitations.sql
 mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/008_workspace_settings.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/009_agents.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/010_card_start_date.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/011_card_dependencies.sql
+mysql -h "$IPDB" -u "$DBUSER" -p "$DBNAME" < database/migrations/012_board_shares.sql
 ```
 
 Después del primer login, `database/setup.mjs` puede crear el workspace y tableros iniciales:

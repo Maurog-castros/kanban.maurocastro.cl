@@ -1,5 +1,6 @@
 "use client";
-import { AlignLeft, Clock, SquareCheck, Columns3, ChartGantt } from "lucide-react";
+import { AlignLeft, Clock, SquareCheck, Columns3 } from "lucide-react";
+import { Views } from "./views";
 import { background } from "@/lib/backgrounds";
 import { BoardMenu, type Preferences } from "./menu";
 import Link from "next/link";
@@ -306,12 +307,10 @@ export default function Board({
       </nav>
       <header>
         <h1>{name}</h1>
+        <Views slug={slug} current="board" />
         <small role="status">
           {busy || saving > 0 ? "Guardando…" : error}
         </small>
-        <Link className="share" href={"/boards/" + slug + "/gantt"}>
-          <ChartGantt size={16} /> Gantt
-        </Link>
         <BoardMenu
           slug={slug}
           name={name}

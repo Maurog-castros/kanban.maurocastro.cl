@@ -1,25 +1,3 @@
-.gantt .views {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
-  background: #0b111c80;
-}
-.gantt .views > * {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-weight: 600;
-}
-.gantt .views [aria-selected="true"] {
-  background: #dce0e6;
-  color: #172b4d;
-}
-.gantt .views a:hover {
-  background: #394354;
-}
 .gantt .tools {
   display: flex;
   align-items: center;
@@ -69,7 +47,7 @@
 .gantt .g-cols {
   position: sticky;
   left: 0;
-  z-index: 2;
+  z-index: 3;
   flex: 0 0 var(--left);
   width: var(--left);
   display: grid;
@@ -78,18 +56,18 @@
   background: #1d232d;
   border-right: 1px solid #3a4352;
 }
-.gantt .g-cols > span {
+.gantt .g-cols > * {
   padding: 0 10px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
-.gantt .g-cols > span:nth-child(n + 2) {
+.gantt .g-cols > :nth-child(n + 2) {
   color: #aeb8c8;
   font-size: 13px;
 }
-.gantt .g-cols > span:last-child {
+.gantt .g-cols > :last-child {
   text-align: center;
   padding: 0;
 }
@@ -204,7 +182,7 @@
 .gantt .g-row:hover .g-track {
   background-color: #2a3240;
 }
-.gantt .g-row.done .g-cols > span:first-child {
+.gantt .g-row.done .g-cols > :first-child {
   color: #8792a5;
   text-decoration: line-through;
 }
@@ -241,10 +219,10 @@
 .gantt .g-lane .g-track {
   background: #ffffff08;
 }
-.gantt .g-row > .g-cols > span:first-child {
+.gantt .g-row > .g-cols > :first-child {
   padding-left: 30px;
 }
-.gantt .g-lane > .g-cols > span:first-child {
+.gantt .g-lane > .g-cols > :first-child {
   padding-left: 8px;
 }
 
@@ -316,6 +294,262 @@
   accent-color: #4bce97;
 }
 
+/* ---- Editing ---- */
+.gantt .g-cols > a {
+  font-weight: 500;
+}
+.gantt .g-cols > a:hover {
+  color: #88baff;
+  text-decoration: underline;
+}
+.gantt .g-cols .g-date {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: #aeb8c8;
+  font-size: 13px;
+  text-align: left;
+}
+.gantt .g-cols button.g-date:hover {
+  border-color: #535d70;
+  background: #242932;
+}
+.gantt .g-cols input.g-date {
+  padding: 0 4px;
+  border-color: #88baff;
+  background: #242932;
+  color: #edf2fb;
+}
+.gantt .g-bar {
+  display: flex;
+}
+.gantt .g-bar > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.gantt .grab {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.gantt .grab:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.gantt .g-bar .h {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.gantt .g-bar .h.start {
+  left: 0;
+}
+.gantt .g-bar .h.end {
+  right: 0;
+}
+.gantt .g-bar:hover .h {
+  background: #ffffff40;
+}
+.gantt.dragging,
+.gantt.dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.gantt.dragging .g-bar,
+.gantt.dragging .g-milestone {
+  transition: none;
+}
+.gantt .g-tip {
+  position: absolute;
+  top: -2px;
+  z-index: 3;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #0b111c;
+  color: #fff;
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.gantt .g-track.empty {
+  cursor: copy;
+}
+.gantt .g-track.empty:hover {
+  background-color: #88baff14;
+}
+
+/* ---- Dependencies ---- */
+.gantt .g-links {
+  position: absolute;
+  top: 0;
+  left: var(--left);
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+}
+.gantt .g-arrow path.hit {
+  pointer-events: stroke;
+}
+.gantt .g-arrow.editable {
+  cursor: pointer;
+}
+.gantt .g-arrow:hover path:not(.hit) {
+  stroke-width: 2.5;
+}
+.gantt .g-dot {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border: 2px solid #88baff;
+  border-radius: 50%;
+  background: #161b23;
+  cursor: crosshair;
+  opacity: 0;
+  touch-action: none;
+}
+.gantt .g-row:hover .g-dot,
+.gantt .g-dot:focus-visible {
+  opacity: 1;
+}
+.gantt.linking,
+.gantt.linking * {
+  cursor: crosshair !important;
+  user-select: none;
+}
+.gantt.linking .g-row[data-card]:hover .g-track {
+  background-color: #88baff22;
+}
+.gantt .g-label {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: #c9d2e0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---- Add card ---- */
+.gantt .g-add .g-cols {
+  display: flex;
+  background: #1d232d;
+}
+.gantt .g-add .g-cols button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 22px;
+  padding: 4px 8px;
+  color: #8792a5;
+  font-size: 13px;
+}
+.gantt .g-add .g-cols button:hover {
+  color: #edf2fb;
+}
+.gantt .g-add .g-cols input {
+  flex: 1;
+  margin: 0 8px 0 28px;
+  padding: 4px 8px;
+  border-color: #88baff;
+  font-size: 13px;
+}
+
+/* ---- Header extras ---- */
+.gantt .brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+}
+.gantt .badge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #0b111c80;
+  color: #c9d2e0;
+  font-size: 12px;
+}
+.gantt .tools > button.on {
+  border-color: #4bce97;
+  color: #4bce97;
+}
+.gantt .tools > button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* ---- Share dialog ---- */
+.gantt .g-share {
+  width: min(520px, 92vw);
+  padding: 20px;
+  border: 1px solid #3a4352;
+  border-radius: 12px;
+  background: #22272f;
+  color: #edf2fb;
+}
+.gantt .g-share::backdrop {
+  background: #0009;
+}
+.gantt .g-share h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.gantt .g-share p {
+  margin: 0 0 12px;
+  color: #c9d2e0;
+}
+.gantt .g-share .warn {
+  color: #f5cd47;
+}
+.gantt .g-share .copy {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.gantt .g-share .copy input {
+  flex: 1;
+  min-width: 0;
+}
+.gantt .g-share .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.gantt .g-share button {
+  padding: 7px 12px;
+  border: 1px solid #535d70;
+  border-radius: 7px;
+  background: #242932;
+}
+.gantt .g-share .copy button,
+.gantt .g-share .actions button:nth-last-child(2) {
+  border-color: #88baff;
+  background: #88baff;
+  color: #09182c;
+}
+.gantt .g-share .danger {
+  margin-right: auto;
+  border-color: #f87168;
+  color: #f87168;
+}
+
 @media (max-width: 760px) {
   .gantt .gantt-scroll {
     --left: 46vw !important;
@@ -323,8 +557,8 @@
   .gantt .g-cols {
     grid-template-columns: minmax(0, 1fr) 32px;
   }
-  .gantt .g-cols > span:nth-child(2),
-  .gantt .g-cols > span:nth-child(3) {
+  .gantt .g-cols > :nth-child(2),
+  .gantt .g-cols > :nth-child(3) {
     display: none;
   }
 }

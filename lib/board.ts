@@ -49,9 +49,27 @@ export async function readBoard(
     [user, slug],
   );
   if (!b) notFound();
+  const lists = await readLists(c, b.id);
+  return {
+    id: b.id as number,
+    name: String(b.name),
+    preferences: {
+      palette: String(b.background_value),
+      starred: Boolean(b.starred),
+      description: String(b.description || ""),
+      owner: b.role === "owner",
+      visibility: b.visibility === "workspace" ? "Espacio de trabajo" : "Privada",
+    },
+    role: String(b.role) as "owner" | "editor" | "viewer",
+    lists,
+  };
+}
+
+/** Active lists of a board with their active cards, in board order. */
+export async function readLists(c: PoolConnection, boardId: number) {
   const [rows] = await c.execute<RowDataPacket[]>(
     "SELECT COALESCE((SELECT MAX(a.id) FROM card_activity a WHERE a.card_id=t.id),0) revision,d.data,l.id,l.title,t.id cid,t.title task,t.description,DATE_FORMAT(t.due_date,'%Y-%m-%d') due,t.completed FROM board_lists l LEFT JOIN cards t ON t.list_id=l.id AND t.archived_at IS NULL LEFT JOIN card_detail d ON d.card_id=t.id WHERE l.board_id=? AND l.archived_at IS NULL ORDER BY l.position,l.id,t.position,t.id",
-    [b.id],
+    [boardId],
   );
   const lanes = new Map<string, Lane>();
   for (const r of rows) {
@@ -68,19 +86,7 @@ export async function readBoard(
         completed: Boolean(r.completed),
       });
   }
-  return {
-    id: b.id as number,
-    name: String(b.name),
-    preferences: {
-      palette: String(b.background_value),
-      starred: Boolean(b.starred),
-      description: String(b.description || ""),
-      owner: b.role === "owner",
-      visibility: b.visibility === "workspace" ? "Espacio de trabajo" : "Privada",
-    },
-    role: String(b.role) as "owner" | "editor" | "viewer",
-    lists: [...lanes.values()],
-  };
+  return [...lanes.values()];
 }
 
 export async function boardMembers(c: PoolConnection, boardId: number) {
