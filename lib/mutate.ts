@@ -224,7 +224,14 @@ export async function mutate(
   // Compact positions after moves and archives so new items always append.
   const board = await readBoard(c, user, slug);
   if (a.type === "archive" || a.type === "move") {
+    // A move already rewrote the target list; only the source list has a gap.
+    const source =
+      a.type === "move" && a.list
+        ? lists.find((l) => l.cards.some((t) => t.id === a.id))?.id
+        : undefined;
     for (const [i, l] of board.lists.entries()) {
+      if (a.type === "move" && (!a.list || l.id !== source || source === a.list))
+        continue;
       if (a.type === "archive")
         await run("UPDATE board_lists SET position=? WHERE id=?", [i, l.id]);
       for (const [j, t] of l.cards.entries())

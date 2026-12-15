@@ -114,18 +114,49 @@
   color: #d2d4d8;
   margin: 0 0 8px;
   gap: 0;
-  transition: opacity 120ms ease;
 }
-.kb article.dragging {
-  opacity: 0.35;
+/* Drag and drop: source becomes a slot, overlay follows the pointer tilted. */
+.kb article,
+.lanes section > h2 {
+  touch-action: manipulation;
 }
-.cardDropPlaceholder {
-  box-sizing: border-box;
-  margin: 3px 0 8px;
-  border: 2px dashed #88baff99;
-  border-radius: 9px;
-  background: #88baff18;
-  transition: height 90ms ease;
+.kb article.dragSource,
+.lanes section.dragSource {
+  background: #ffffff1f !important;
+  outline: none;
+  box-shadow: none;
+}
+.kb article.dragSource > *,
+.lanes section.dragSource > * {
+  visibility: hidden;
+}
+.kb .dragOverlay {
+  cursor: grabbing;
+  transform: rotate(3.5deg);
+  box-shadow: 0 12px 28px #0008, 0 2px 6px #0006;
+  outline: none;
+  margin: 0;
+}
+.kb section.dragOverlay {
+  display: flex;
+  flex-direction: column;
+  max-height: 80vh;
+  overflow: hidden;
+  background: #101204;
+  border-radius: 12px;
+  padding: 8px;
+  transform: rotate(2deg);
+}
+.kb.isDragging,
+.kb.isDragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.kb.isDragging .lanes {
+  scroll-snap-type: none;
+}
+.kb.isDragging article:hover {
+  outline: none;
 }
 .kb article button {
   width: 100%;

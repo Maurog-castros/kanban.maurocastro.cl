@@ -52,18 +52,7 @@ import { useState, useEffect } from "react";
 import type { Card, Lane, Detail, BoardMember } from "@/lib/board";
 import { activity, change } from "../actions";
 import "./detail.css";
-const colors = [
-  "#226e52",
-  "#9e6813",
-  "#ae412e",
-  "#694fa0",
-  "#195caa",
-  "#a64475",
-  "#a34e05",
-  "#236879",
-  "#536c23",
-  "#64676b",
-];
+import { colors } from "@/lib/labels";
 const names = [
   "Verde",
   "Amarillo",
