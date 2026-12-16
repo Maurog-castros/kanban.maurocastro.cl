@@ -22,6 +22,19 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
+    async jwt({ token, account }) {
+      if (account) {
+        delete token.gmail;
+        if (account.scope?.split(" ").includes("https://www.googleapis.com/auth/gmail.readonly")) {
+          token.gmail = {
+            access: account.access_token,
+            expires: account.expires_at,
+            refresh: account.refresh_token,
+          };
+        }
+      }
+      return token;
+    },
     async signIn({ account, profile }) {
       const googleProfile = profile as typeof profile & {
         email_verified?: boolean;

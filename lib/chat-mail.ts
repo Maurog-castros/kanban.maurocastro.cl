@@ -1,0 +1,91 @@
+import { getToken } from "next-auth/jwt";
+import { cookies } from "next/headers";
+import { NextRequest } from "next/server";
+import { normalize } from "./chat";
+import type { Lane } from "./board";
+
+async function accessToken() {
+  const req = new NextRequest("https://localhost", {
+    headers: { cookie: (await cookies()).toString() },
+  });
+  const token = await getToken({ req });
+  const gmail = token?.gmail as
+    { access: string; expires: number; refresh?: string } | undefined;
+  if (!gmail) return;
+  if (gmail.expires * 1000 > Date.now() + 60000) return gmail.access;
+  if (!gmail.refresh) return;
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    signal: AbortSignal.timeout(6000),
+    body: new URLSearchParams({
+      client_id: process.env.GOOGLE_CLIENT_ID!,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+      refresh_token: gmail.refresh,
+      grant_type: "refresh_token",
+    }),
+  });
+  if (r.ok) return (await r.json()).access_token as string;
+}
+
+export async function checkMail(lists: Lane[]) {
+  const access = await accessToken();
+  if (!access) return { connect: true, items: [] };
+  const cards = lists
+    .flatMap((l) => l.cards.filter((c) => !c.completed))
+    .map((c) => ({
+      title: c.title,
+      words:
+        normalize(c.title.split(/\s[—–|:-]\s|\s\(/)[0])
+          .match(/[a-z0-9]{4,}/g)
+          ?.filter(
+            (w) =>
+              !/^(banco|empresa|entrevista|reunion|postulacion|ingeniero|desarrollador|software|senior|proyecto|prueba|tarea|para|concurso|equipo|trabajo|chile|contacto|proceso|evaluacion)$/.test(
+                w,
+              ),
+          ) || [],
+    }))
+    .filter((c) => c.words.length);
+  const terms = [...new Set(cards.flatMap((c) => c.words))];
+  if (!terms.length) return { connect: false, items: [] };
+  const signal = AbortSignal.timeout(12000);
+  async function read(path: string) {
+    const r = await fetch(
+      "https://gmail.googleapis.com/gmail/v1/users/me/messages" + path,
+      {
+        headers: { Authorization: "Bearer " + access },
+        signal,
+        cache: "no-store",
+      },
+    );
+    if (!r.ok) throw Error("Gmail");
+    return r.json();
+  }
+  const query =
+    "newer_than:7d -from:me {" + terms.slice(0, 100).join(" ") + "}";
+  const data = await read("?maxResults=15&q=" + encodeURIComponent(query));
+  const ids: { id: string }[] = data.messages || [];
+  const items = await Promise.all(
+    ids.map(async ({ id }) => {
+      const m = await read(
+        "/" +
+          id +
+          "?format=metadata&metadataHeaders=Subject&metadataHeaders=From",
+      );
+      const headers = m.payload.headers as { name: string; value: string }[];
+      const subject =
+        headers.find((h) => h.name.toLowerCase() === "subject")?.value ||
+        "(Sin asunto)";
+      const source = normalize(headers.map((h) => h.value).join(" "));
+      const card = cards.find((c) => c.words.some((w) => source.includes(w)));
+      return card
+        ? {
+            id,
+            subject: subject.slice(0, 180),
+            title: card.title,
+            at: Number(m.internalDate),
+          }
+        : null;
+    }),
+  );
+  return { connect: false, items: items.filter((x) => x !== null) };
+}

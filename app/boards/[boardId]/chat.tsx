@@ -1,0 +1,307 @@
+"use client";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Mail, Send, X } from "lucide-react";
+import { signIn } from "next-auth/react";
+import { handles, mentions } from "@/lib/chat";
+import type { BoardMember, Lane } from "@/lib/board";
+import { chat } from "./chat-actions";
+import s from "./chat.module.css";
+
+type Result = Awaited<ReturnType<typeof chat>>;
+type Message = {
+  from: string;
+  text: string;
+  request?: string;
+  preview?: Result["preview"];
+};
+export function Chat({
+  slug,
+  userId,
+  members,
+  open,
+  close,
+  update,
+  notify,
+  disabled,
+}: {
+  slug: string;
+  userId: number;
+  members: BoardMember[];
+  open: boolean;
+  close: () => void;
+  update: (lists: Lane[]) => void;
+  notify: (v: boolean) => void;
+  disabled: boolean;
+}) {
+  const agents = handles(members.filter((m) => m.agentId));
+  const [messages, setMessages] = useState<Message[]>([]),
+    [input, setInput] = useState(""),
+    [busy, setBusy] = useState(false);
+  const [watch, setWatch] = useState(false),
+    [mail, setMail] = useState<Result["mail"]>(),
+    [failed, setFailed] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null),
+    log = useRef<HTMLDivElement>(null);
+  const storage = "kanban:mail:" + userId + ":" + slug;
+  const markNew = useEffectEvent(() => notify(!open));
+  useEffect(() => {
+    if (open) {
+      field.current?.focus();
+      notify(false);
+    }
+  }, [open, notify]);
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages, open, busy]);
+  useEffect(() => {
+    if (!watch) return;
+    let active = true;
+    async function poll() {
+      try {
+        const r = await chat(slug, "", "");
+        if (!active || !r.mail) return;
+        setMail(r.mail);
+        setFailed(false);
+        if (r.mail.connect) {
+          setWatch(false);
+          return;
+        }
+        const latest = r.mail.items[0]?.id;
+        if (latest && sessionStorage.getItem(storage) !== latest) {
+          markNew();
+          sessionStorage.setItem(storage, latest);
+        }
+      } catch {
+        if (active) setFailed(true);
+      }
+    }
+    void poll();
+    const timer = setInterval(poll, 300000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [watch, slug, storage]);
+  function add(m: Message) {
+    setMessages((old) => [...old.slice(-79), m]);
+  }
+  async function send(prior?: Message) {
+    const text = prior?.request || input.trim();
+    if (busy || !text) return;
+    if (!prior) {
+      add({ from: "Tú", text });
+      setInput("");
+    } else setMessages((old) => old.filter((x) => x !== prior));
+    const targets = agents.filter((a) => mentions(text).includes(a.handle));
+    if (!targets.length) return;
+    setBusy(true);
+    for (const { handle } of targets) {
+      try {
+        const r = await chat(slug, text, handle, prior?.preview);
+        if (r.lists) update(r.lists);
+        if (r.mail) {
+          setMail(r.mail);
+          setFailed(false);
+          if (r.mail.items.length)
+            sessionStorage.setItem(storage, r.mail.items[0].id);
+        }
+        add({ from: handle, text: r.text, request: text, preview: r.preview });
+      } catch {
+        add({
+          from: "Sistema",
+          text:
+            "No se pudo procesar la solicitud de " +
+            handle +
+            ". Revisa el acceso y vuelve a intentar.",
+        });
+      }
+    }
+    setBusy(false);
+    field.current?.focus();
+  }
+  function insert(value: string) {
+    setInput(value);
+    field.current?.focus();
+  }
+  const first = agents[0]?.handle;
+  return (
+    <aside
+      className={s.panel}
+      hidden={!open}
+      aria-label="Chat de agentes"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+    >
+      <div className={s.row}>
+        <strong>Chat de agentes</strong>
+        <button aria-label="Cerrar chat" onClick={close}>
+          <X size={18} />
+        </button>
+      </div>
+      <div className={s.tools}>
+        {agents.map((a) => (
+          <button
+            key={a.id}
+            title={a.name}
+            onClick={() =>
+              insert(
+                input.replace(/(^|\s)@\w*$/, "$1").trimStart() +
+                  (input ? " " : "") +
+                  a.handle +
+                  " ",
+              )
+            }
+          >
+            {a.handle}
+          </button>
+        ))}
+      </div>
+      <div className={s.feed} ref={log} role="log">
+        {!first ? (
+          <p>Asigna agentes al tablero para empezar.</p>
+        ) : (
+          <>
+            <p>
+              Solo responden los agentes que menciones. Sin @, el mensaje queda
+              como nota durante esta sesión del tablero.
+            </p>
+            <div className={s.tools}>
+              {[
+                "¿Qué vence hoy?",
+                "Analiza los pendientes",
+                "Últimos cambios",
+                "Revisa mi correo",
+              ].map((q) => (
+                <button
+                  key={q}
+                  onClick={() =>
+                    insert(
+                      (agents.find((a) => mentions(input).includes(a.handle))
+                        ?.handle || first) +
+                        " " +
+                        q,
+                    )
+                  }
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+            <details>
+              <summary>Cómo actualizar una tarjeta</summary>
+              {[
+                "fecha Título | AAAA-MM-DD",
+                "mueve Título | Lista",
+                "completa Título",
+                "reabre Título",
+              ].map((cmd) => (
+                <button key={cmd} onClick={() => insert(first + " " + cmd)}>
+                  {first} {cmd}
+                </button>
+              ))}
+            </details>
+          </>
+        )}
+        {messages.map((m, i) => (
+          <div key={i} className={s.bubble} data-own={m.from === "Tú"}>
+            <b>{m.from}</b>
+            {m.text}
+            {m.preview && (
+              <div className={s.tools}>
+                <button disabled={busy || disabled} onClick={() => send(m)}>
+                  Aplicar cambio
+                </button>
+                <button
+                  onClick={() =>
+                    setMessages((old) => old.filter((x) => x !== m))
+                  }
+                >
+                  Cancelar
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+        {busy && <p>Consultando…</p>}
+      </div>
+      {first && (
+        <div className={s.mail}>
+          <label>
+            <Mail size={15} />{" "}
+            <input
+              type="checkbox"
+              checked={watch}
+              onChange={(e) => setWatch(e.target.checked)}
+            />{" "}
+            Avisos cada 5 min con el tablero abierto
+          </label>
+          {failed && <p>Gmail no disponible.</p>}
+          {mail?.connect && (
+            <button
+              onClick={() =>
+                signIn(
+                  "google",
+                  { callbackUrl: location.href },
+                  {
+                    scope:
+                      "openid email profile https://www.googleapis.com/auth/gmail.readonly",
+                    access_type: "offline",
+                    prompt: "consent",
+                  },
+                )
+              }
+            >
+              Conectar Gmail · solo lectura
+            </button>
+          )}
+          {!!mail?.items.length && (
+            <details open>
+              <summary>{mail.items.length} posibles novedades · 7 días</summary>
+              {mail.items.map((m) => (
+                <a
+                  key={m.id}
+                  target="_blank"
+                  rel="noreferrer"
+                  href={"https://mail.google.com/mail/u/0/#all/" + m.id}
+                >
+                  {new Date(m.at).toLocaleDateString("es-CL")} · {m.subject}
+                  <small>{m.title}</small>
+                </a>
+              ))}
+            </details>
+          )}
+        </div>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <textarea
+          rows={2}
+          ref={field}
+          aria-label="Mensaje"
+          maxLength={1200}
+          placeholder="Menciona a un agente con @"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (
+              e.key === "Enter" &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing
+            ) {
+              e.preventDefault();
+              send();
+            }
+          }}
+        />
+        <button disabled={busy || !input.trim()} aria-label="Enviar">
+          <Send size={18} />
+        </button>
+      </form>
+    </aside>
+  );
+}

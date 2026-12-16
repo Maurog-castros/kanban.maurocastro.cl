@@ -1,0 +1,116 @@
+.panel:not([hidden]) {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 35;
+  width: min(410px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #1b2029;
+  color: #e5ebf5;
+  box-shadow: -8px 0 32px #0005;
+  font: 14px/1.45 system-ui;
+  overflow: auto;
+}
+.row,
+.tools,
+.panel form,
+.mail label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.row {
+  justify-content: space-between;
+  font-size: 16px;
+}
+.tools {
+  flex-wrap: wrap;
+}
+.panel.panel button {
+  display: inline-flex;
+  align-items: center;
+  background: #303c50;
+  color: #bad8ff;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.panel.panel button:hover {
+  background: #40577a;
+}
+.panel button:disabled {
+  opacity: 0.5;
+}
+.feed {
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.feed p,
+.mail {
+  color: #aab8cc;
+  font-size: 13px;
+}
+.panel summary {
+  cursor: pointer;
+  margin: 10px 0;
+  color: #a8caff;
+}
+.bubble {
+  margin: 12px 12px 0 0;
+  padding: 12px;
+  border-radius: 4px 14px 14px;
+  background: #272f3c;
+  white-space: pre-wrap;
+}
+.bubble[data-own="true"] {
+  margin: 12px 0 0 32px;
+  background: #23446d;
+  border-radius: 14px 4px 14px 14px;
+}
+.bubble b,
+.mail small {
+  display: block;
+  color: #aaccff;
+  margin-bottom: 5px;
+}
+.mail {
+  max-height: 26%;
+  overflow: auto;
+  border-top: 1px solid #394252;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.mail a {
+  display: block;
+  padding: 6px;
+  background: #252e3a;
+  margin-bottom: 4px;
+}
+.panel form {
+  background: #101720;
+  border: 1px solid #566883;
+  border-radius: 12px;
+  padding: 8px;
+}
+.panel form:focus-within {
+  border-color: #87bbff;
+}
+.panel form textarea {
+  flex: 1;
+  resize: none;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: white;
+  font: inherit;
+  outline: none;
+}
+.panel.panel form button {
+  background: #8dbfff;
+  color: #10213b;
+  padding: 10px;
+}

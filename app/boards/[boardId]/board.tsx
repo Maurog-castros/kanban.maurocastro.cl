@@ -5,6 +5,8 @@ import { emptyFilters, filterLists } from "./filters";
 import { Views } from "./views";
 import { background } from "@/lib/backgrounds";
 import { HistoryDrawer } from "./history/drawer";
+import { Chat } from "./chat";
+import { MessagesSquare } from "lucide-react";
 import { BoardMenu, type Preferences } from "./menu";
 import Link from "next/link";
 import { useEffect, useId, useState, useRef, type CSSProperties, type ReactNode } from "react";
@@ -73,6 +75,8 @@ export default function Board({
   members: BoardMember[];
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [unread, notify] = useState(false);
   const [palette, setPalette] = useState(preferences.palette);
   const [lists, set] = useState(initial),
     [filters, setFilters] = useState(emptyFilters),
@@ -319,9 +323,13 @@ export default function Board({
         </small>
         <FilterPanel filters={filters} update={setFilters} members={members} userId={userId}
           count={visible.reduce((sum, lane) => sum + lane.cards.length, 0)} />
+        <button className="historyToggle" aria-expanded={chatOpen}
+          onClick={() => { setHistoryOpen(false); setChatOpen(!chatOpen); }}>
+          <MessagesSquare size={17} /> Chat{unread ? " •" : ""}
+        </button>
         <BoardMenu
           historyOpen={historyOpen}
-          onHistory={() => setHistoryOpen(!historyOpen)}
+          onHistory={() => { setChatOpen(false); setHistoryOpen(!historyOpen); }}
           people={members}
           slug={slug}
           name={name}
@@ -332,7 +340,10 @@ export default function Board({
         />
       </header>
       <div className="boardWorkspace">
-      <HistoryDrawer slug={slug} open={historyOpen} setOpen={setHistoryOpen}
+      <Chat slug={slug} userId={userId} members={members} open={chatOpen}
+        close={() => setChatOpen(false)} notify={notify} disabled={busy || saving > 0}
+        update={next => { if (!inFlight.current) { confirmed.current = next; set(next); } }} />
+      <HistoryDrawer slug={slug} open={historyOpen} setOpen={value => { setChatOpen(false); setHistoryOpen(value); }}
         onCard={(id) => {
           for (const lane of lists) {
             const card = lane.cards.find((item) => item.id === id);
