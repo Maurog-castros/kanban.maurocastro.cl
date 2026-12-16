@@ -169,3 +169,20 @@
   .panel form textarea { font-size: 16px; }
   .panel.panel button { min-height: 32px; }
 }
+.composer { position: relative; }
+.suggestions {
+  position: absolute;
+  inset: auto 0 calc(100% + 6px);
+  padding: 4px;
+  border: 1px solid #566883;
+  background: #202a38;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px #0005;
+}
+.panel.panel .suggestions button {
+  width: 100%;
+  justify-content: space-between;
+  background: #304967;
+  color: white;
+  padding: 9px;
+}

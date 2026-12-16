@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { command, handles, mentions, report } from "../lib/chat.ts";
+import { command, handles, mentions, mentionStart, report } from "../lib/chat.ts";
 
 test("solo menciones completas y explícitas", () => {
   assert.deepEqual(mentions("persona@claude.cl hola"), []);
@@ -20,4 +20,12 @@ test("las fechas excluyen compromisos completados", () => {
   const result=report(lists,"@sol ¿Qué vence mañana?","2026-12-16");
   assert.match(result,/Uno/);
   assert.doesNotMatch(result,/Dos|Tres/);
+});
+
+test("selector de IAmiko al escribir @ o un prefijo", () => {
+  assert.equal(mentionStart("@", 1), 0);
+  assert.equal(mentionStart("hola @ia", 8), 5);
+  assert.equal(mentionStart("a@ia", 4), -1);
+  assert.equal(mentionStart("@claude", 7), -1);
+  assert.equal(mentionStart("@iamiko", 7), -1);
 });

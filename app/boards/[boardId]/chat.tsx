@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Mail, Send, X } from "lucide-react";
 import { signIn } from "next-auth/react";
-import { handles, mentions } from "@/lib/chat";
+import { participant, mentionStart } from "@/lib/chat";
 import type { BoardMember, Lane } from "@/lib/board";
 import { chat, connectGitHub } from "./chat-actions";
 import s from "./chat.module.css";
@@ -34,7 +34,10 @@ export function Chat({
   notify: (v: boolean) => void;
   disabled: boolean;
 }) {
-  const agents = handles(members.filter((m) => m.agentId));
+  const first = members.some((m) => m.agentId === participant.id)
+    ? participant.handle
+    : undefined;
+  const [cursor, setCursor] = useState(-1);
   const [connections, showConnections] = useState(false);
   const [status, setStatus] = useState("");
   const [messages, setMessages] = useState<Message[]>([]),
@@ -98,53 +101,60 @@ export function Chat({
   }
   async function send(prior?: Message) {
     const text = prior?.request || input.trim();
-    if (busy || !text) return;
+    if (busy || !text || !first) return;
+    setCursor(-1);
     if (!prior) {
       add({ from: "Tú", text });
       setInput("");
     } else setMessages((old) => old.filter((x) => x !== prior));
-    const targets = agents.filter((a) => mentions(text).includes(a.handle));
-    if (!targets.length) return;
+    const handle = first;
     setBusy(true);
-    for (const { handle } of targets) {
-      try {
-        const turns = messages
-          .filter((m) => m.from === handle && m.engine)
-          .slice(-4)
-          .map((m) => ({ question: m.request, answer: m.text }));
-        const r = await chat(slug, text, handle, prior?.preview, turns);
-        if (r.lists) update(r.lists);
-        if (r.mail) {
-          setMail(r.mail);
-          setFailed(false);
-          if (r.mail.items.length)
-            sessionStorage.setItem(storage, r.mail.items[0].id);
-        }
-        add({
-          from: r.system ? "Sistema" : handle,
-          text: r.text,
-          request: text,
-          preview: r.preview,
-          engine: r.engine,
-        });
-      } catch {
-        add({
-          from: "Sistema",
-          text:
-            "No se pudo procesar la solicitud de " +
-            handle +
-            ". Revisa el acceso y vuelve a intentar.",
-        });
+    try {
+      const turns = messages
+        .filter((m) => m.from === handle && m.engine)
+        .slice(-4)
+        .map((m) => ({ question: m.request, answer: m.text }));
+      const r = await chat(slug, text, handle, prior?.preview, turns);
+      if (r.lists) update(r.lists);
+      if (r.mail) {
+        setMail(r.mail);
+        setFailed(false);
+        if (r.mail.items.length)
+          sessionStorage.setItem(storage, r.mail.items[0].id);
       }
+      add({
+        from: r.system ? "Sistema" : handle,
+        text: r.text,
+        request: text,
+        preview: r.preview,
+        engine: r.engine,
+      });
+    } catch {
+      add({
+        from: "Sistema",
+        text:
+          "No se pudo procesar la solicitud de " +
+          handle +
+          ". Revisa el acceso y vuelve a intentar.",
+      });
     }
     setBusy(false);
     field.current?.focus();
   }
   function insert(value: string) {
+    setCursor(-1);
     setInput(value);
     field.current?.focus();
   }
-  const first = agents[0]?.handle;
+  const start = first && cursor >= 0 ? mentionStart(input, cursor) : -1;
+  function complete() {
+    if (start < 0 || !first) return;
+    const prefix = input.slice(0, start) + first + " ";
+    insert(prefix + input.slice(cursor).replace(/^\w* */, ""));
+    requestAnimationFrame(() =>
+      field.current?.setSelectionRange(prefix.length, prefix.length),
+    );
+  }
   return (
     <aside
       className={s.panel}
@@ -225,33 +235,12 @@ export function Chat({
           resultados.
         </div>
       )}
-      <div className={s.tools}>
-        {agents.map((a) => (
-          <button
-            key={a.id}
-            title={a.name}
-            onClick={() =>
-              insert(
-                input.replace(/(^|\s)@\w*$/, "$1").trimStart() +
-                  (input ? " " : "") +
-                  a.handle +
-                  " ",
-              )
-            }
-          >
-            {a.handle}
-          </button>
-        ))}
-      </div>
       <div className={s.feed} ref={log} role="log">
         {!first ? (
-          <p>Asigna agentes al tablero para empezar.</p>
+          <p>Asigna IAmiko al tablero para empezar.</p>
         ) : (
           <>
-            <p>
-              Menciona con @ para recibir respuesta. Sin mención, guardas una
-              nota temporal.
-            </p>
+            <p>IAmiko responde a todos tus mensajes. La mención es opcional.</p>
             <div className={s.tools}>
               {[
                 "¿Qué vence hoy?",
@@ -259,17 +248,7 @@ export function Chat({
                 "Últimos cambios",
                 "Revisa mi correo",
               ].map((q) => (
-                <button
-                  key={q}
-                  onClick={() =>
-                    insert(
-                      (agents.find((a) => mentions(input).includes(a.handle))
-                        ?.handle || first) +
-                        " " +
-                        q,
-                    )
-                  }
-                >
+                <button key={q} onClick={() => insert(q)}>
                   {q}
                 </button>
               ))}
@@ -376,20 +355,65 @@ export function Chat({
         </div>
       )}
       <form
+        className={s.composer}
         onSubmit={(e) => {
           e.preventDefault();
           send();
         }}
       >
+        {start >= 0 && (
+          <div
+            className={s.suggestions}
+            role="listbox"
+            id="chat-agents"
+            aria-label="Participantes"
+          >
+            <button
+              id="chat-iamiko"
+              type="button"
+              role="option"
+              aria-selected="true"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={complete}
+            >
+              {first}
+              <small>Enter ↵</small>
+            </button>
+          </div>
+        )}
         <textarea
+          disabled={!first}
+          aria-autocomplete="list"
+          aria-controls={start >= 0 ? "chat-agents" : undefined}
+          aria-activedescendant={start >= 0 ? "chat-iamiko" : undefined}
           rows={1}
           ref={field}
           aria-label="Mensaje"
           maxLength={1200}
-          placeholder="Menciona a un agente con @"
+          placeholder="Escribe a IAmiko…"
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            setCursor(e.target.selectionStart);
+          }}
+          onClick={(e) => setCursor(e.currentTarget.selectionStart)}
+          onKeyUp={(e) => {
+            if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key))
+              setCursor(e.currentTarget.selectionStart);
+          }}
           onKeyDown={(e) => {
+            if (
+              start >= 0 &&
+              !e.nativeEvent.isComposing &&
+              !e.shiftKey &&
+              ["Enter", "Tab", "Escape"].includes(e.key)
+            ) {
+              e.preventDefault();
+              e.stopPropagation();
+              if (e.key === "Escape") setCursor(-1);
+              else complete();
+              return;
+            }
             if (
               e.key === "Enter" &&
               !e.shiftKey &&

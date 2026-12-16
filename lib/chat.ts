@@ -1,5 +1,18 @@
 import type { Lane } from "./board";
 
+export const participant = { id: 20, handle: "@iamiko" };
+export function mentionStart(value: string, cursor: number) {
+  const token = value
+    .slice(0, cursor)
+    .match(/(?:^|\s)(@\w*)$/)?.[1]
+    ?.toLowerCase();
+  return token &&
+    token !== participant.handle &&
+    participant.handle.startsWith(token)
+    ? cursor - token.length
+    : -1;
+}
+
 export const normalize = (s: string) =>
   s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export function handles(people: { id: number; name: string }[]) {
@@ -66,7 +79,9 @@ export function report(lists: Lane[], question: string, today: string) {
   const recent = /cambio|actualiz|novedad|reciente/.test(q);
   const day = /manana/.test(q)
     ? new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10)
-    : /hoy/.test(q) ? today : q.match(/\d{4}-\d\d-\d\d/)?.[0];
+    : /hoy/.test(q)
+      ? today
+      : q.match(/\d{4}-\d\d-\d\d/)?.[0];
   const rows = recent
     ? scope
         .slice()
@@ -93,24 +108,24 @@ export function report(lists: Lane[], question: string, today: string) {
       " sin fecha",
     top ? "Mayor carga en " + top[0] + " (" + top[1] + ")" : "",
     rows.length ? "" : "Sin resultados para este filtro.",
-    ...rows
-      .slice(0, 10)
-      .map(
-        (c) =>
-          "• " +
-          c.title +
-          " · " +
-          c.lane +
-          " · " +
-          (c.completed ? "Completada" : c.due || "Sin fecha") +
-          (recent && c.lastActivity
-            ? " · Actividad " +
-              new Date(c.lastActivity).toLocaleString("es-CL", {
-                timeZone: "America/Santiago",
-              })
-            : "") +
-          (matches.length === 1 ? "\n" + (c.description || "").slice(0, 600) : ""),
-      ),
+    ...rows.slice(0, 10).map(
+      (c) =>
+        "• " +
+        c.title +
+        " · " +
+        c.lane +
+        " · " +
+        (c.completed ? "Completada" : c.due || "Sin fecha") +
+        (recent && c.lastActivity
+          ? " · Actividad " +
+            new Date(c.lastActivity).toLocaleString("es-CL", {
+              timeZone: "America/Santiago",
+            })
+          : "") +
+        (matches.length === 1
+          ? "\n" + (c.description || "").slice(0, 600)
+          : ""),
+    ),
     rows.length > 10 ? "Mostrando 10 de " + rows.length : "",
   ]
     .filter(Boolean)

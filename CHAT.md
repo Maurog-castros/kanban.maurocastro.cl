@@ -2,10 +2,10 @@
 
 Abre **Chat** junto a Historial. El panel conserva hasta 80 mensajes en memoria mientras sigues en el tablero. Al recargar o salir se descartan. La conversación es privada de esa pestaña.
 
-- Escribe una nota sin mención para dejarla sin respuesta.
-- Pulsa los nombres para mencionar a uno o varios agentes asignados. Por ejemplo, `@claude @iamiko ¿qué vence mañana?`.
-- Usa `@claude fecha Checkr | 2026-12-18`, `@claude mueve Checkr | Etapa final`, `@claude completa Checkr` o `@claude reabre Checkr`. Reemplaza el nombre por un agente del tablero y usa un fragmento único del título. Revisa la vista previa y pulsa **Aplicar cambio**. El historial registra el agente y el ID del solicitante.
-- Ejemplos de preguntas son `@iamiko ¿En qué tarea debo enviar el CV en inglés?` y luego `@iamiko ¿quién me lo pidió?`. Se usan los últimos cuatro intercambios de ese agente en la pestaña. Los mensajes sin mención quedan fuera.
+- IAmiko responde a todos los mensajes del chat. Escribe @ y selecciona @iamiko con clic, Enter o Tab. Escape cierra el selector.
+- Puedes preguntar directamente «¿Qué vence mañana?» sin usar una mención.
+- Usa `fecha Checkr | 2026-12-18`, `mueve Checkr | Etapa final`, `completa Checkr` o `reabre Checkr`. Usa un fragmento único del título. Revisa la vista previa y pulsa **Aplicar cambio**. El historial registra el agente y el ID del solicitante.
+- Ejemplos de preguntas son `¿En qué tarea debo enviar el CV en inglés?` y luego `¿quién me lo pidió?`. Se usan los últimos cuatro intercambios de ese agente en la pestaña.
 - Los modelos pueden consultar datos en modo lectura. Las modificaciones solo pasan por los comandos y la confirmación del usuario. Ante una falla del proveedor, Sistema muestra el error y, si existe, una coincidencia textual local.
 
 ## Conexiones

@@ -1,7 +1,7 @@
 "use server";
 import { owner, readBoard, type Lane } from "@/lib/board";
 import { getDb } from "@/lib/db";
-import { command, handles, mentions, normalize } from "@/lib/chat";
+import { command, participant, mentions, normalize } from "@/lib/chat";
 import { checkMail } from "@/lib/chat-mail";
 import { answer } from "@/lib/chat-engine";
 import { setGitHub } from "@/lib/chat-github";
@@ -34,7 +34,7 @@ export async function chat(
   if (
     typeof text !== "string" ||
     text.length > 1200 ||
-    (!auto && !mentions(text).includes(handle))
+    (!auto && (handle !== participant.handle || !text.trim()))
   )
     throw Error();
   const user = await owner(),
@@ -51,18 +51,17 @@ export async function chat(
         (confirm ? " FOR UPDATE" : ""),
       [b.id],
     );
-    const agents = handles(
-      rows.map((r) => ({ id: Number(r.id), name: String(r.name) })),
-    );
-    const i = agents.findIndex(
-      (a, j) =>
-        (auto || a.handle === handle) &&
-        !rows[j].revoked_at &&
-        rows[j].status === "active",
+    const i = rows.findIndex(
+      (r) =>
+        Number(r.id) === participant.id &&
+        !r.revoked_at &&
+        r.status === "active",
     );
     if (i < 0) throw Error();
-    agentId = agents[i].id;
-    const cmd = command(text, handle);
+    agentId = participant.id;
+    const cmd = auto
+      ? undefined
+      : command(mentions(text).length ? text : handle + " " + text, handle);
     if (confirm && !cmd) throw Error();
     if (cmd) {
       if (b.role === "viewer" || rows[i].role !== "editor")
