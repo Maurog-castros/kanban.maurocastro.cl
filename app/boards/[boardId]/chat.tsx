@@ -4,7 +4,7 @@ import { Mail, Send, X } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { handles, mentions } from "@/lib/chat";
 import type { BoardMember, Lane } from "@/lib/board";
-import { chat } from "./chat-actions";
+import { chat, connectGitHub } from "./chat-actions";
 import s from "./chat.module.css";
 
 type Result = Awaited<ReturnType<typeof chat>>;
@@ -12,6 +12,7 @@ type Message = {
   from: string;
   text: string;
   request?: string;
+  engine?: string;
   preview?: Result["preview"];
 };
 export function Chat({
@@ -34,6 +35,8 @@ export function Chat({
   disabled: boolean;
 }) {
   const agents = handles(members.filter((m) => m.agentId));
+  const [connections, showConnections] = useState(false);
+  const [status, setStatus] = useState("");
   const [messages, setMessages] = useState<Message[]>([]),
     [input, setInput] = useState(""),
     [busy, setBusy] = useState(false);
@@ -55,7 +58,8 @@ export function Chat({
     if (!feed || !open || !messages.length) return;
     const last = feed.lastElementChild;
     if (last && last.clientHeight > feed.clientHeight) {
-      feed.scrollTop += last.getBoundingClientRect().top - feed.getBoundingClientRect().top;
+      feed.scrollTop +=
+        last.getBoundingClientRect().top - feed.getBoundingClientRect().top;
     } else {
       feed.scrollTop = feed.scrollHeight;
     }
@@ -104,7 +108,11 @@ export function Chat({
     setBusy(true);
     for (const { handle } of targets) {
       try {
-        const r = await chat(slug, text, handle, prior?.preview);
+        const turns = messages
+          .filter((m) => m.from === handle && m.engine)
+          .slice(-4)
+          .map((m) => ({ question: m.request, answer: m.text }));
+        const r = await chat(slug, text, handle, prior?.preview, turns);
         if (r.lists) update(r.lists);
         if (r.mail) {
           setMail(r.mail);
@@ -112,7 +120,13 @@ export function Chat({
           if (r.mail.items.length)
             sessionStorage.setItem(storage, r.mail.items[0].id);
         }
-        add({ from: handle, text: r.text, request: text, preview: r.preview });
+        add({
+          from: r.system ? "Sistema" : handle,
+          text: r.text,
+          request: text,
+          preview: r.preview,
+          engine: r.engine,
+        });
       } catch {
         add({
           from: "Sistema",
@@ -142,10 +156,75 @@ export function Chat({
     >
       <div className={s.row}>
         <strong>Chat de agentes</strong>
+        <button
+          style={{ marginLeft: "auto" }}
+          aria-expanded={connections}
+          onClick={() => showConnections(!connections)}
+        >
+          Conexiones
+        </button>
         <button aria-label="Cerrar chat" onClick={close}>
           <X size={18} />
         </button>
       </div>
+      {connections && (
+        <div className={s.connections}>
+          <button
+            onClick={() =>
+              signIn(
+                "google",
+                { callbackUrl: location.href },
+                {
+                  scope:
+                    "openid email profile https://www.googleapis.com/auth/gmail.readonly",
+                  access_type: "offline",
+                  prompt: "consent",
+                },
+              )
+            }
+          >
+            Conectar Gmail · lectura
+          </button>
+          <p>
+            GitHub privado ·{" "}
+            <a
+              href="https://github.com/settings/personal-access-tokens/new"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Crear token fine-grained
+            </a>{" "}
+            con lectura de Issues y Pull requests en los repositorios elegidos.
+          </p>
+          <form
+            action={async (data) => {
+              try {
+                setStatus(await connectGitHub(data));
+              } catch {
+                setStatus("No se pudo conectar a GitHub.");
+              }
+            }}
+          >
+            <input
+              aria-label="Token de GitHub"
+              placeholder="github_pat_…"
+              type="password"
+              autoComplete="off"
+              name="token"
+              required
+            />
+            <button>Conectar</button>
+          </form>
+          <button
+            onClick={async () => setStatus(await connectGitHub(new FormData()))}
+          >
+            Desconectar GitHub
+          </button>
+          <p role="status">{status}</p>
+          Al pedir correo o GitHub, el modelo recibe extractos de los
+          resultados.
+        </div>
+      )}
       <div className={s.tools}>
         {agents.map((a) => (
           <button
@@ -170,7 +249,8 @@ export function Chat({
         ) : (
           <>
             <p>
-              Menciona con @ para recibir respuesta. Sin mención, guardas una nota temporal.
+              Menciona con @ para recibir respuesta. Sin mención, guardas una
+              nota temporal.
             </p>
             <div className={s.tools}>
               {[
@@ -211,10 +291,25 @@ export function Chat({
         )}
         {messages.map((m, i) => (
           <div key={i} className={s.bubble} data-own={m.from === "Tú"}>
-            <b>{m.from}</b>
-            {m.text.split("\n• ").map((part, index) =>
-              index ? <span className={s.entry} key={index}>{part}</span> : part,
-            )}
+            <b>
+              {m.from}
+              {m.engine && <small> · {m.engine}</small>}
+            </b>
+            {m.engine
+              ? m.text
+                  .split(/(\*\*[^*\n]+\*\*)/g)
+                  .map((part, i) =>
+                    i % 2 ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
+                  )
+              : m.text.split("\n• ").map((part, index) =>
+                  index ? (
+                    <span className={s.entry} key={index}>
+                      {part}
+                    </span>
+                  ) : (
+                    part
+                  ),
+                )}
             {m.preview && (
               <div className={s.tools}>
                 <button disabled={busy || disabled} onClick={() => send(m)}>
@@ -264,7 +359,7 @@ export function Chat({
           )}
           {!!mail?.items.length && (
             <details open>
-              <summary>{mail.items.length} posibles novedades · 7 días</summary>
+              <summary>{mail.items.length} coincidencias de Gmail</summary>
               {mail.items.map((m) => (
                 <a
                   key={m.id}

@@ -27,7 +27,7 @@ async function accessToken() {
   if (r.ok) return (await r.json()).access_token as string;
 }
 
-export async function checkMail(lists: Lane[]) {
+export async function checkMail(lists: Lane[], search?: string) {
   const access = await accessToken();
   if (!access) return { connect: true, items: [] };
   const cards = lists
@@ -46,7 +46,7 @@ export async function checkMail(lists: Lane[]) {
     }))
     .filter((c) => c.words.length);
   const terms = [...new Set(cards.flatMap((c) => c.words))];
-  if (!terms.length) return { connect: false, items: [] };
+  if (!terms.length && !search) return { connect: false, items: [] };
   const signal = AbortSignal.timeout(12000);
   async function read(path: string) {
     const r = await fetch(
@@ -61,7 +61,7 @@ export async function checkMail(lists: Lane[]) {
     return r.json();
   }
   const query =
-    "newer_than:7d -from:me {" + terms.slice(0, 100).join(" ") + "}";
+    search || "newer_than:7d -from:me {" + terms.slice(0, 100).join(" ") + "}";
   const data = await read("?maxResults=15&q=" + encodeURIComponent(query));
   const ids: { id: string }[] = data.messages || [];
   const items = await Promise.all(
@@ -69,19 +69,24 @@ export async function checkMail(lists: Lane[]) {
       const m = await read(
         "/" +
           id +
-          "?format=metadata&metadataHeaders=Subject&metadataHeaders=From",
+          (search
+            ? "?format=full&fields=internalDate,snippet,payload(headers)"
+            : "?format=metadata&metadataHeaders=Subject&metadataHeaders=From"),
       );
       const headers = m.payload.headers as { name: string; value: string }[];
       const subject =
         headers.find((h) => h.name.toLowerCase() === "subject")?.value ||
         "(Sin asunto)";
-      const source = normalize(headers.map((h) => h.value).join(" "));
+      const sender =
+        headers.find((h) => h.name.toLowerCase() === "from")?.value || "";
+      const source = normalize(sender + " " + subject);
       const card = cards.find((c) => c.words.some((w) => source.includes(w)));
-      return card
+      return card || search
         ? {
             id,
             subject: subject.slice(0, 180),
-            title: card.title,
+            title: card?.title || sender.slice(0, 100),
+            snippet: search ? String(m.snippet || "").slice(0, 500) : "",
             at: Number(m.internalDate),
           }
         : null;
