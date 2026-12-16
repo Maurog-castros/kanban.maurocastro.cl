@@ -1,32 +1,40 @@
 .panel:not([hidden]) {
-  position: absolute;
+  position: fixed;
+  box-sizing: border-box;
+  height: 100dvh;
   inset: 0 0 0 auto;
   z-index: 35;
-  width: min(410px, 100%);
+  width: var(--chat-width);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: 8px;
+  padding: 12px;
+  border-left: 1px solid #384252;
   background: #1b2029;
   color: #e5ebf5;
   box-shadow: -8px 0 32px #0005;
-  font: 14px/1.45 system-ui;
-  overflow: auto;
+  font: 13px/1.4 system-ui;
+  overflow: hidden;
 }
 .row,
 .tools,
-.panel form,
-.mail label {
+.panel.panel form,
+.panel .mail label {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 .row {
   justify-content: space-between;
-  font-size: 16px;
+  font-size: 15px;
 }
 .tools {
   flex-wrap: wrap;
+  gap: 5px;
+}
+.panel > .tools {
+  max-height: 15dvh;
+  overflow: auto;
 }
 .panel.panel button {
   display: inline-flex;
@@ -34,8 +42,9 @@
   background: #303c50;
   color: #bad8ff;
   border-radius: 8px;
-  padding: 6px 9px;
-  font-size: 13px;
+  padding: 4px 8px;
+  font: 500 12px/17px system-ui;
+  min-height: 26px;
 }
 .panel.panel button:hover {
   background: #40577a;
@@ -45,14 +54,18 @@
 }
 .feed {
   flex: 1;
-  min-height: 120px;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #495a70 transparent;
+  overscroll-behavior: contain;
+  padding-right: 3px;
   overflow: auto;
   overflow-wrap: anywhere;
 }
 .feed p,
 .mail {
   color: #aab8cc;
-  font-size: 13px;
+  font-size: 12px;
 }
 .panel summary {
   cursor: pointer;
@@ -60,30 +73,53 @@
   color: #a8caff;
 }
 .bubble {
-  margin: 12px 12px 0 0;
-  padding: 12px;
+  margin: 8px 6px 0 0;
+  padding: 8px 10px;
   border-radius: 4px 14px 14px;
   background: #272f3c;
   white-space: pre-wrap;
 }
 .bubble[data-own="true"] {
-  margin: 12px 0 0 32px;
+  margin: 8px 0 0 auto;
+  width: fit-content;
+  max-width: 92%;
+  box-sizing: border-box;
   background: #23446d;
   border-radius: 14px 4px 14px 14px;
+}
+.entry {
+  display: block;
+  border-top: 1px solid #ffffff14;
+  margin-top: 5px;
+  padding-top: 5px;
 }
 .bubble b,
 .mail small {
   display: block;
   color: #aaccff;
-  margin-bottom: 5px;
+  font-size: 12px;
+  margin-bottom: 2px;
 }
 .mail {
   max-height: 26%;
   overflow: auto;
   border-top: 1px solid #394252;
-  padding-top: 10px;
+  padding-top: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
   overflow-wrap: anywhere;
 }
+.panel .mail label > * {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin: 0;
+  accent-color: #8dbfff;
+}
+.mail details { width: 100%; }
 .mail a {
   display: block;
   padding: 6px;
@@ -94,23 +130,33 @@
   background: #101720;
   border: 1px solid #566883;
   border-radius: 12px;
-  padding: 8px;
+  padding: 5px 6px 5px 10px;
 }
 .panel form:focus-within {
   border-color: #87bbff;
 }
 .panel form textarea {
+  padding: 0;
+  min-height: 20px;
+  max-height: min(100px, 18dvh);
+  field-sizing: content;
+  line-height: 20px;
   flex: 1;
   resize: none;
   min-width: 0;
   background: transparent;
   border: none;
   color: white;
-  font: inherit;
+  font-family: inherit;
+  font-size: 13px;
   outline: none;
 }
 .panel.panel form button {
   background: #8dbfff;
   color: #10213b;
-  padding: 10px;
+  padding: 7px;
+}
+@media (pointer: coarse) {
+  .panel form textarea { font-size: 16px; }
+  .panel.panel button { min-height: 32px; }
 }

@@ -301,6 +301,7 @@ export default function Board({
       className={"kb" + (active ? " isDragging" : "")}
       style={{ background: background(palette) }}
       aria-busy={busy || saving > 0}
+      data-chat-open={chatOpen}
     >
       <nav>
         <Link href="/boards">

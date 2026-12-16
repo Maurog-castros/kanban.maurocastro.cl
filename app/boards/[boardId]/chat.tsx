@@ -51,7 +51,14 @@ export function Chat({
     }
   }, [open, notify]);
   useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+    const feed = log.current;
+    if (!feed || !open || !messages.length) return;
+    const last = feed.lastElementChild;
+    if (last && last.clientHeight > feed.clientHeight) {
+      feed.scrollTop += last.getBoundingClientRect().top - feed.getBoundingClientRect().top;
+    } else {
+      feed.scrollTop = feed.scrollHeight;
+    }
   }, [messages, open, busy]);
   useEffect(() => {
     if (!watch) return;
@@ -163,8 +170,7 @@ export function Chat({
         ) : (
           <>
             <p>
-              Solo responden los agentes que menciones. Sin @, el mensaje queda
-              como nota durante esta sesión del tablero.
+              Menciona con @ para recibir respuesta. Sin mención, guardas una nota temporal.
             </p>
             <div className={s.tools}>
               {[
@@ -206,7 +212,9 @@ export function Chat({
         {messages.map((m, i) => (
           <div key={i} className={s.bubble} data-own={m.from === "Tú"}>
             <b>{m.from}</b>
-            {m.text}
+            {m.text.split("\n• ").map((part, index) =>
+              index ? <span className={s.entry} key={index}>{part}</span> : part,
+            )}
             {m.preview && (
               <div className={s.tools}>
                 <button disabled={busy || disabled} onClick={() => send(m)}>
@@ -227,14 +235,13 @@ export function Chat({
       </div>
       {first && (
         <div className={s.mail}>
-          <label>
-            <Mail size={15} />{" "}
+          <label title="Revisar Gmail cada 5 minutos mientras el tablero esté abierto">
             <input
               type="checkbox"
               checked={watch}
               onChange={(e) => setWatch(e.target.checked)}
             />{" "}
-            Avisos cada 5 min con el tablero abierto
+            <Mail size={14} /> Avisos cada 5 min
           </label>
           {failed && <p>Gmail no disponible.</p>}
           {mail?.connect && (
@@ -252,7 +259,7 @@ export function Chat({
                 )
               }
             >
-              Conectar Gmail · solo lectura
+              Conectar Gmail · lectura
             </button>
           )}
           {!!mail?.items.length && (
@@ -280,7 +287,7 @@ export function Chat({
         }}
       >
         <textarea
-          rows={2}
+          rows={1}
           ref={field}
           aria-label="Mensaje"
           maxLength={1200}

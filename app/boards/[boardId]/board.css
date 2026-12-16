@@ -1,4 +1,5 @@
 .kb {
+  --chat-width: min(376px, 100vw);
   height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -6,6 +7,12 @@
   color: #edf2fb;
   font: 14px/20px system-ui;
   color-scheme: dark;
+}
+@media (min-width: 1150px) {
+  .kb[data-chat-open="true"] {
+    box-sizing: border-box;
+    padding-right: var(--chat-width);
+  }
 }
 .kb :is(nav, header, h2, article) {
   display: flex;
