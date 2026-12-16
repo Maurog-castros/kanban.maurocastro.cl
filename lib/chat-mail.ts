@@ -94,3 +94,86 @@ export async function checkMail(lists: Lane[], search?: string) {
   );
   return { connect: false, items: items.filter((x) => x !== null) };
 }
+
+type Part = {
+  mimeType?: string;
+  filename?: string;
+  body?: { data?: string };
+  parts?: Part[];
+  headers?: { name: string; value: string }[];
+};
+function plain(part: Part, type: string): string {
+  if (part.filename) return "";
+  if (part.mimeType === type && part.body?.data)
+    return Buffer.from(part.body.data, "base64url").toString("utf8");
+  return (part.parts || [])
+    .map((p) => plain(p, type))
+    .filter(Boolean)
+    .join(" ");
+}
+export async function requestLetters(
+  company: string,
+  after: number,
+  before: number,
+) {
+  const access = await accessToken();
+  if (!access) return null;
+  const signal = AbortSignal.timeout(18000);
+  async function read(path: string) {
+    const r = await fetch(
+      "https://gmail.googleapis.com/gmail/v1/users/me/messages" + path,
+      {
+        headers: { Authorization: "Bearer " + access },
+        signal,
+        cache: "no-store",
+        redirect: "error",
+      },
+    );
+    if (!r.ok) throw Error("Gmail");
+    return r.json();
+  }
+  const q =
+    '"' +
+    company +
+    '" after:' +
+    after +
+    " before:" +
+    before +
+    " -from:me -in:spam -in:trash";
+  const data = await read("?maxResults=6&q=" + encodeURIComponent(q));
+  const ids: { id: string }[] = data.messages || [];
+  const letters = await Promise.all(
+    ids.map(async ({ id }) => {
+      const m = await read("/" + id + "?format=full");
+      const p: Part = m.payload;
+      const header = (name: string) =>
+        p.headers?.find((h) => h.name.toLowerCase() === name)?.value || "";
+      const body = (
+        plain(p, "text/plain") ||
+        plain(p, "text/html")
+          .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+          .replace(/<[^>]*>/g, " ")
+          .replace(/&nbsp;/gi, " ")
+      )
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 4000);
+      return {
+        id,
+        subject: header("subject").slice(0, 180),
+        sender: header("from").slice(0, 180),
+        body,
+        date: new Date(Number(m.internalDate)).toLocaleDateString("es-CL", {
+          timeZone: "America/Santiago",
+        }),
+      };
+    }),
+  );
+  return letters.filter(
+    (l) =>
+      l.body &&
+      [l.subject, l.sender, l.body].some((v) =>
+        normalize(v).includes(normalize(company)),
+      ),
+  );
+}

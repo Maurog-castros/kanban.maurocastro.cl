@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import { participant, mentionStart } from "@/lib/chat";
 import type { BoardMember, Lane } from "@/lib/board";
 import { chat, connectGitHub } from "./chat-actions";
+import { runMailJob } from "./mail-job";
 import s from "./chat.module.css";
 
 type Result = Awaited<ReturnType<typeof chat>>;
@@ -50,6 +51,42 @@ export function Chat({
     log = useRef<HTMLDivElement>(null);
   const storage = "kanban:mail:" + userId + ":" + slug;
   const markNew = useEffectEvent(() => notify(!open));
+  const [retry, setRetry] = useState(0);
+  const [jobNotice, setJobNotice] = useState("");
+  const receiveJob = useEffectEvent(
+    (result: Awaited<ReturnType<typeof runMailJob>>) => {
+      if (!result) return;
+      if (result.lists) update(result.lists);
+      if (result.connect) setMail({ connect: true, items: [] });
+      setJobNotice(result.notice || "");
+      if (result.receipt) {
+        const text = result.receipt;
+        setMessages((old) =>
+          old.some((m) => m.text === text)
+            ? old
+            : [...old, { from: participant.handle, text }],
+        );
+      }
+      if (!open) notify(true);
+    },
+  );
+  useEffect(() => {
+    if (!first) return;
+    let active = true;
+    runMailJob(slug)
+      .then((result) => {
+        if (active) receiveJob(result);
+      })
+      .catch(() => {
+        if (active)
+          setJobNotice(
+            "No se pudo comprobar la actualización de Gmail. Revisa la conexión.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [first, slug, retry]);
   useEffect(() => {
     if (open) {
       field.current?.focus();
@@ -306,6 +343,20 @@ export function Chat({
           </div>
         ))}
         {busy && <p>Consultando…</p>}
+        {jobNotice && (
+          <div role="status">
+            <p>{jobNotice}</p>
+            <button
+              onClick={() => {
+                setJobNotice("Consultando…");
+                setRetry((n) => n + 1);
+              }}
+              disabled={jobNotice === "Consultando…"}
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
       </div>
       {first && (
         <div className={s.mail}>
