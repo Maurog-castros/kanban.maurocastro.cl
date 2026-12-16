@@ -4,6 +4,7 @@ import { FilterPanel } from "./filter-panel";
 import { emptyFilters, filterLists } from "./filters";
 import { Views } from "./views";
 import { background } from "@/lib/backgrounds";
+import { HistoryDrawer } from "./history/drawer";
 import { BoardMenu, type Preferences } from "./menu";
 import Link from "next/link";
 import { useEffect, useId, useState, useRef, type CSSProperties, type ReactNode } from "react";
@@ -71,6 +72,7 @@ export default function Board({
   preferences: Preferences;
   members: BoardMember[];
 }) {
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [palette, setPalette] = useState(preferences.palette);
   const [lists, set] = useState(initial),
     [filters, setFilters] = useState(emptyFilters),
@@ -318,6 +320,8 @@ export default function Board({
         <FilterPanel filters={filters} update={setFilters} members={members} userId={userId}
           count={visible.reduce((sum, lane) => sum + lane.cards.length, 0)} />
         <BoardMenu
+          historyOpen={historyOpen}
+          onHistory={() => setHistoryOpen(!historyOpen)}
           people={members}
           slug={slug}
           name={name}
@@ -327,6 +331,19 @@ export default function Board({
           onChange={setPalette}
         />
       </header>
+      <div className="boardWorkspace">
+      <HistoryDrawer slug={slug} open={historyOpen} setOpen={setHistoryOpen}
+        onCard={(id) => {
+          for (const lane of lists) {
+            const card = lane.cards.find((item) => item.id === id);
+            if (card) {
+              show(lane, card);
+              return true;
+            }
+          }
+          return false;
+        }}
+      />
       <DndContext
         id={dndId}
         sensors={sensors}
@@ -434,6 +451,7 @@ export default function Board({
           ) : null}
         </DragOverlay>
       </DndContext>
+      </div>
       <dialog
         className={t?.id ? "expanded" : ""}
         aria-label={t?.id ? "Detalle de tarjeta" : "Edición"}

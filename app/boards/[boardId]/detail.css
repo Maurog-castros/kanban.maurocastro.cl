@@ -79,7 +79,8 @@
 .kb .sheet .strip button,
 .kb .sheet .headline input,
 .kb .sheet h3 input,
-.kb .sheet .item input {
+.kb .sheet .item input,
+.kb .sheet .customField input {
   border: 0;
 }
 .kb .sheet input:not([type="checkbox"]):not([type="date"]):not([type="time"]) {
@@ -98,6 +99,7 @@
 .sheet .tools,
 .sheet .meta,
 .sheet .options,
+.sheet .customField,
 .sheet .item,
 .sheet p,
 .kb .sheet form {
@@ -113,6 +115,25 @@
 }
 .meta > div > div {
   margin-top: 4px;
+}
+.sheet .assignedMembers {
+  display: flex;
+  flex: 0 0 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sheet .assignedMembers:empty {
+  display: none;
+}
+.sheet .assignedMembers button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+}
+.sheet .assignedMembers button > :first-child {
+  flex-shrink: 0;
 }
 .sheet em {
   color: #ff9188;
@@ -153,6 +174,20 @@
 }
 .sheet .item {
   margin: 4px 0;
+}
+.sheet .customField {
+  display: grid;
+  grid-template-columns: min(26%, 96px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin-block: 4px;
+}
+.sheet .customField span {
+  color: #b6b9bf;
+  font-weight: 600;
+}
+.kb .sheet .customField input {
+  width: 100%;
 }
 .sheet .event {
   align-items: start;
@@ -225,6 +260,7 @@
     bottom: 0;
   }
   .sheet .tools,
+  .sheet .customField,
   .sheet .meta,
   .sheet p,
   .kb .sheet form {

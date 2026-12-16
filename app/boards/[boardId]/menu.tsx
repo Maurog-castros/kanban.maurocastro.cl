@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Check,
   Ellipsis,
+  History,
   Image as Photo,
   Info,
   Link2,
@@ -34,6 +35,8 @@ export type Preferences = {
   visibility: string;
 };
 export function BoardMenu({
+  historyOpen,
+  onHistory,
   slug,
   name,
   lists,
@@ -42,6 +45,8 @@ export function BoardMenu({
   palette,
   onChange,
 }: {
+  onHistory: () => void;
+  historyOpen: boolean;
   slug: string;
   name: string;
   lists: Lane[];
@@ -123,13 +128,24 @@ export function BoardMenu({
           Compartir
         </Link>
       )}
-      <button
-        popoverTarget="board-menu"
-        aria-label="Menú del tablero"
-        onClick={() => go("Menú")}
-      >
-        <Ellipsis size={20} />
-      </button>
+      <div className="boardActions">
+        <button
+          popoverTarget="board-menu"
+          aria-label="Menú del tablero"
+          onClick={() => go("Menú")}
+        >
+          <Ellipsis size={20} />
+        </button>
+        <button
+          className="historyToggle"
+          aria-controls="board-history"
+          aria-expanded={historyOpen}
+          title={historyOpen ? "Ocultar historial" : "Mostrar historial"}
+          onClick={onHistory}
+        >
+          <History size={17} /> Historial
+        </button>
+      </div>
       <div className="boardMenu" popover="auto" id="board-menu">
         <div className="menuHeading">
           {view !== "Menú" && (
@@ -148,7 +164,9 @@ export function BoardMenu({
         </div>
         {view === "Menú" ? (
           <>
-            <Link href={"/boards/"+encodeURIComponent(slug)+"/history"}><Info/>Historial por columna</Link>
+            <button popoverTarget="board-menu" popoverTargetAction="hide" onClick={onHistory}>
+              <Info/>Historial por columna
+            </button>
             {p.owner&&<Link href="/agents"><Users/>Agentes y claves API</Link>}
             {p.owner && (
               <Link href={members}>

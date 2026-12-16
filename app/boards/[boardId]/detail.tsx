@@ -742,9 +742,10 @@ export function DetailView({
           </div>
         )}
         {d.fields?.map((f, i) => (
-          <div className="item" key={i}>
-            {f.name}
+          <div className="customField" key={i}>
+            <span>{f.name}</span>
             <input
+              aria-label={f.name}
               value={f.value}
               onChange={(e) =>
                 patch({
@@ -755,6 +756,7 @@ export function DetailView({
               }
             />
             <button
+              aria-label={`Eliminar campo ${f.name}`}
               onClick={() =>
                 patch({ fields: d.fields?.filter((_, j) => i !== j) })
               }
@@ -801,18 +803,21 @@ export function DetailView({
                 {t.completed && "Completada"} ▾
               </button>
             </div>
-          </div>{" "}
-          {members
-            .filter((m) => d.members.includes(m.id))
-            .map((m) => (
-              <button
-                key={m.id}
-                title={m.name}
-                onClick={(e) => popup("Miembros", e.currentTarget)}
-              >
-                {avatar(m.name, m.avatar, m.agentId)} {m.name}
-              </button>
-            ))}
+          </div>
+          <div className="assignedMembers">
+            {members
+              .filter((m) => d.members.includes(m.id))
+              .map((m) => (
+                <button
+                  key={m.id}
+                  title={m.name}
+                  onClick={(e) => popup("Miembros", e.currentTarget)}
+                >
+                  {avatar(m.name, m.avatar, m.agentId)}
+                  <span>{m.name}</span>
+                </button>
+              ))}
+          </div>
         </div>
         <h3>
           ☰　Descripción

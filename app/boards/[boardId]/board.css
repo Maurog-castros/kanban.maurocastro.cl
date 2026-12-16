@@ -72,6 +72,27 @@
   margin-left: auto;
   color: #bfcbdb;
 }
+.boardWorkspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: clip;
+}
+.boardActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.kb header .historyToggle {
+  background: #284870;
+  color: white;
+  font-weight: 600;
+}
+.kb header .historyToggle:hover,
+.kb header .historyToggle[aria-expanded="true"] {
+  background: #345d91;
+}
 .lanes {
   display: flex;
   align-items: start;
@@ -429,6 +450,8 @@
   }
 }
 @media print {
+  .boardWorkspace { display: block; overflow: visible; }
+  .boardWorkspace > :has(> #board-history) { display: none; }
   .kb,
   .kb .lanes,
   .kb .tasks,
