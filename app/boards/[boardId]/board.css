@@ -460,5 +460,24 @@
 .kb .adminRow i { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:50%; background:#395889 center/cover; }
 .adminRow select { margin-left:auto; }
 .boardMenu select { max-width:100%; }
-.publicBoard article,.publicBoard > p { padding:12px; overflow-wrap:anywhere; white-space:pre-wrap; }
+.publicBoard article button,.publicBoard > p { padding:12px; overflow-wrap:anywhere; white-space:pre-wrap; }
 .publicBoard > p { background:#10152099; max-height:20vh; overflow:auto; margin:0; }
+
+.publicBoard article:focus-within { outline: 2px solid #88baff; outline-offset: -2px; }
+.publicPreview { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 8px; }
+.publicBoard article small { display: block; margin-top: 10px; }
+.publicBoard .publicDetail { width: min(660px,94vw); max-height: 88dvh; margin: auto; padding: 0; overflow-wrap: anywhere; }
+.publicDetail > div { padding: 16px clamp(16px,4vw,30px) 28px; }
+.publicHeading,.publicFacts,.publicItem { display: flex; align-items: center; gap: 8px; }
+.publicHeading { color: #bfcbdb; }
+.publicHeading button { display: flex; margin-left: auto; }
+.publicDetail h2 { display: block; font-size: 21px; line-height: 1.3; margin: 12px 0; }
+.publicFacts { flex-wrap: wrap; }
+.publicFacts span { border-radius: 6px; padding: 4px 9px; background: #364254; font-size: 13px; }
+.publicDetail h3 { margin: 24px 0 8px; font-size: 16px; }
+.publicDetail p,.publicDetail pre { white-space: pre-wrap; line-height: 1.55; }
+.publicDetail a { white-space: normal; color: #9ac8ff; text-decoration: underline; }
+.publicDetail progress { width: 100%; accent-color: #55d6a0; height: 8px; }
+.publicItem { margin-top: 10px; align-items: flex-start; }
+.publicItem svg,.publicHeading svg { flex: none; width: 18px; height: 20px; }
+.publicItem s { color: #acb9ce; }

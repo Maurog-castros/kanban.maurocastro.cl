@@ -4,6 +4,8 @@ import { redirect, notFound } from "next/navigation";
 import type { RowDataPacket } from "mysql2/promise";
 import { background } from "@/lib/backgrounds";
 import Board from "./board";
+import PublicCard from "./public-card";
+import type { Detail } from "@/lib/board";
 import "./board.css";
 export const metadata = { title: "Tablero | Mi Kanban" };
 export default async function Page({
@@ -27,8 +29,9 @@ export default async function Page({
         notFound();
       }
       const [rows] = await c.execute<RowDataPacket[]>(
-        `SELECT l.id lane,l.title,t.id card,t.title task,t.description body,t.completed,DATE_FORMAT(t.due_date,'%d/%m/%Y') due
+        `SELECT d.data,l.id lane,l.title,t.id card,t.title task,t.description body,t.completed,DATE_FORMAT(t.due_date,'%d/%m/%Y') due
          FROM board_lists l LEFT JOIN cards t ON t.list_id=l.id AND t.archived_at IS NULL
+         LEFT JOIN card_detail d ON d.card_id=t.id
          WHERE l.board_id=? AND l.archived_at IS NULL ORDER BY l.position,l.id,t.position,t.id`, [board.id]);
       const lanes = new Map<string, RowDataPacket[]>();
       for (const row of rows) {
@@ -40,10 +43,19 @@ export default async function Page({
         {board.description && <p>{board.description}</p>}
         <div className="lanes">{[...lanes].map(([id, items]) =>
           <section key={id}><h2>{items[0].title}</h2><div className="tasks">
-            {items.map(t => t.card && <article key={t.card}>
-              <strong>{t.completed ? "✓ " : ""}{t.task}</strong>
-              {t.body && <p>{t.body}</p>}{t.due && <small>Vence el {t.due}</small>}
-            </article>)}
+            {items.map(t => {
+              if (!t.card) return null;
+              const detail: Partial<Detail> = (typeof t.data === "string" ? JSON.parse(t.data) : t.data) ?? {};
+              // Only send public fields across the client boundary.
+              return <PublicCard key={t.card}
+                lane={t.title} title={t.task} description={t.body || ""}
+                completed={Boolean(t.completed)} due={t.due} start={detail.start} time={detail.time}
+                labels={detail.labels ?? []}
+                checks={(detail.checks ?? []).map(({ name, items }) => ({
+                  name, items: items.map(({ text, done }) => ({ text, done })),
+                }))}
+              />;
+            })}
           </div></section>)}</div>
       </main>;
     }

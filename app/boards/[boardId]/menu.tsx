@@ -205,12 +205,12 @@ export function BoardMenu({
           <>
             {([
               ["private", "Privada", Lock, "Solo los miembros pueden ver este tablero."],
-              ["public", "Pública", Globe, "Cualquiera con el enlace puede leer las listas, tarjetas, descripciones y fechas. Solo los miembros con permiso pueden editar."]
+              ["public", "Pública", Globe, "Cualquiera con el enlace puede leer las listas, tarjetas, descripciones, fechas, etiquetas y listas de tareas. Solo los miembros con permiso pueden editar."]
             ] as const).map(([value, title, Icon, help]) =>
               <button key={value} className="accessChoice" disabled={pending || p.visibility === title}
                 aria-pressed={p.visibility === title}
                 onClick={() => run(async () => {
-                  if (value === "public" && !confirm("¿Publicar las listas, tarjetas, descripciones y fechas en Internet?")) return;
+                  if (value === "public" && !confirm("¿Publicar las listas, tarjetas, descripciones, fechas, etiquetas y listas de tareas en Internet?")) return;
                   await changeAccess(slug, value);
                   notify("Visibilidad actualizada.");
                 })}>

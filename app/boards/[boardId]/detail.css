@@ -8,7 +8,7 @@
   border-radius: 13px;
   background: #242528;
   color: #d7d8dc;
-  font: 14px/1.5 system-ui;
+  font: 13px/1.45 system-ui;
 }
 .expanded::backdrop {
   background: #000b;
@@ -30,12 +30,12 @@
 .kb .sheet form {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 6px;
 }
 .strip,
 .saveRow {
   grid-column: 1/-1;
-  padding: 12px 22px;
+  padding: 7px 16px;
   border-bottom: 1px solid #414246;
 }
 .strip select {
@@ -45,7 +45,7 @@
 }
 .sheet .bodyCard,
 .sheet aside {
-  padding: 24px;
+  padding: 16px;
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
@@ -53,7 +53,7 @@
 .sheet aside {
   background: #303134;
   border-left: 1px solid #414246;
-  padding: 18px;
+  padding: 14px;
 }
 .kb .sheet button,
 .kb .sheet select,
@@ -62,7 +62,7 @@
   background: transparent;
   border: 1px solid #494b50;
   border-radius: 6px;
-  padding: 6px 9px;
+  padding: 4px 7px;
   color: inherit;
   font: inherit;
   max-width: 100%;
@@ -86,7 +86,7 @@
   flex: 1;
 }
 .kb .sheet .headline input:not([type="checkbox"]) {
-  font-size: 26px;
+  font-size: 20px;
   font-weight: 700;
   padding: 0;
 }
@@ -101,18 +101,18 @@
 .sheet .item,
 .sheet p,
 .kb .sheet form {
-  margin: 20px 0 20px 32px;
+  margin: 12px 0 12px 29px;
   flex-wrap: wrap;
   white-space: pre-wrap;
 }
 .sheet .meta {
-  gap: 20px;
+  gap: 14px;
   font-size: 13px;
   color: #b6b9bf;
   font-weight: 600;
 }
 .meta > div > div {
-  margin-top: 6px;
+  margin-top: 4px;
 }
 .sheet em {
   color: #ff9188;
@@ -121,14 +121,14 @@
   padding: 3px;
 }
 .sheet h3 {
-  font-size: 15px;
-  margin: 28px 0 12px;
+  font-size: 14px;
+  margin: 16px 0 8px;
 }
 .sheet aside h3 {
   margin-top: 0;
   flex-wrap: wrap;
 }
-.sheet h3 button {
+.kb .sheet h3 button {
   margin-left: auto;
   font-size: 13px;
 }
@@ -139,8 +139,8 @@
   resize: vertical;
 }
 .kb .sheet aside textarea {
-  min-height: 40px;
-  height: 42px;
+  min-height: 34px;
+  height: 36px;
 }
 .kb .sheet aside textarea:focus,
 .kb .sheet aside textarea:not(:placeholder-shown) {
@@ -156,7 +156,7 @@
 }
 .sheet .event {
   align-items: start;
-  margin-top: 18px;
+  margin-top: 12px;
   white-space: pre-wrap;
 }
 .event b {
@@ -176,7 +176,7 @@
   background: #8bbcff;
   color: #10213a;
   font-weight: 700;
-  padding-inline: 22px;
+  padding-inline: 16px;
 }
 .tag {
   display: inline-block;
@@ -278,7 +278,7 @@
   display: flex;
   align-items: center;
   text-align: left;
-  gap: 7px;
+  gap: 5px;
 }
 .kb .sheet .option {
   border: 0;
