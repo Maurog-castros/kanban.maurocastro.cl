@@ -106,6 +106,7 @@ export function agenda(date: string, events: EventData[]) {
       start: number;
       end: number;
       busy: boolean;
+      confirmed: boolean;
       line: string;
     }[] = [],
     allDay: string[] = [];
@@ -140,6 +141,7 @@ export function agenda(date: string, events: EventData[]) {
       title,
       start,
       end,
+      confirmed: !pending && day.format(start) === date,
       busy: e.transparency !== "transparent",
       line: label(start) + "–" + label(end) + " · " + title + pending,
     });

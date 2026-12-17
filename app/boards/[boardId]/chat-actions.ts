@@ -1,5 +1,8 @@
 "use server";
 import { clearHistory, privateBoard, readPrivate, storePrivate } from "@/lib/private-chat";
+import { eventsFor, targetDay, type Agenda } from "@/lib/agenda";
+import { timeRequest } from "@/lib/interview-times";
+import { syncInterviews } from "@/lib/sync-interviews";
 import { accessToken } from "@/lib/google-session";
 import { connectionState, type Service } from "@/lib/google-grants";
 import { calendarAnswer } from "@/lib/chat-calendar";
@@ -14,7 +17,7 @@ import type { Note } from "@/lib/chat-context";
 import { mutate } from "@/lib/mutate";
 import type { RowDataPacket } from "mysql2/promise";
 
-type Preview = { id: string; revision: number; target: string; agent: number };
+type Preview = { calendar: string } | { id: string; revision: number; target: string; agent: number };
 type Reply = {
   text: string;
   system?: boolean;
@@ -63,6 +66,18 @@ export async function privateHistory(slug: string, before?: number) {
 }
 
 async function respond(user: number, board: number, slug: string, text: string, handle: string, auto: boolean, confirm?: Preview, history?: unknown): Promise<Reply> {
+  let schedule: Agenda | undefined;
+  if (timeRequest(text)) {
+    const date = targetDay(text);
+    if (!date) return {text:"Indica una fecha AAAA-MM-DD para sincronizar las entrevistas."};
+    try {
+      const token = await accessToken("calendar");
+      if (!token) return {text:"Conecta Google Calendar en Configuración. No se modificaron tarjetas."};
+      schedule = await eventsFor(date, token);
+    } catch {
+      return {text:"No pude verificar Google Calendar. No se modificaron tarjetas."};
+    }
+  }
   const c = await getDb().getConnection();
   let notes: Note[] = [];
   let lists: Lane[],
@@ -85,6 +100,15 @@ async function respond(user: number, board: number, slug: string, text: string, 
     );
     if (i < 0) throw Error();
     agentId = participant.id;
+    if (schedule) {
+      if (b.role === "viewer" || rows[i].role !== "editor")
+        return {text:"Se requieren permisos de edición para ambos."};
+      if (confirm && (!("calendar" in confirm) || typeof confirm.calendar !== "string")) throw Error();
+      const result = await syncInterviews(c, user, agentId, slug, lists, schedule, text, confirm?.calendar);
+      await c.commit();
+      return result;
+    }
+    if (confirm && "calendar" in confirm) throw Error();
     const cmd = auto
       ? undefined
       : command(mentions(text).length ? text : handle + " " + text, handle);
@@ -191,7 +215,7 @@ async function respond(user: number, board: number, slug: string, text: string, 
     /^(?:@\S+\s+)+(actualiza|cambia|mueve|completa|reabre|fecha)\s/i.test(text)
   )
     return {
-      text: "Para editar usa una sola mención y un comando del menú de ayuda.",
+      text: "Para sincronizar horarios escribe «actualiza las horas de las entrevistas de hoy». Para cambiar la fecha usa «fecha Título | AAAA-MM-DD».",
     };
   return answer(user, agentId, handle, lists, notes, text, history);
 }

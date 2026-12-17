@@ -777,6 +777,7 @@ function CardBody({
                 month: "short",
                 year: "numeric",
               })}
+              {card.detail?.time && " · " + card.detail.time}
             </time>
           )}
           {card.description && (

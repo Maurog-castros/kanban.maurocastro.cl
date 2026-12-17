@@ -44,3 +44,7 @@ En producción server.mjs también lee ~/.kanban-engines.json fuera del director
 Cada llamada usa el índice de listas y tarjetas, coincidencias de descripciones, campos, checklists y hasta 160 eventos recientes del tablero. El agente necesita membresía activa. El límite es de tres llamadas al modelo por pregunta. Cada respuesta generada indica su modelo.
 
 Pruebas con Node 24 mediante `node --test tests/chat*.mjs`.
+
+## Sincronizar horas de entrevistas
+
+En el chat privado escribe «@iamiko actualiza la hora de las entrevistas en el tablero» y pulsa **Aplicar cambio**. Se usa hoy en Santiago, salvo que indiques otra fecha como 2026-12-17. IAmiko compara la empresa de cada tarjeta con los títulos de Calendar, muestra las horas propuestas y vuelve a consultar antes de guardar. Solo modifica la hora de vencimiento de tarjetas activas de ese día con coincidencia única. Sin evento confirmado, conserva la hora existente. El usuario y el agente necesitan permisos de edición.

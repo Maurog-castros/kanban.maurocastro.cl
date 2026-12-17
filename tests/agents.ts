@@ -1,3 +1,5 @@
+import { syncInterviews } from "../lib/sync-interviews";
+import { agenda } from "../lib/agenda";
 import { clearHistory, readPrivate, storePrivate, privateBoard } from "../lib/private-chat";
 import { boardChat } from "../lib/board-chat";
 import { participant } from "../lib/chat";
@@ -261,6 +263,25 @@ async function test() {
         ),
       );
     }
+    const interview = await request(cards, "POST", {
+      ...payload, card:{...payload.card,title:"Banco BICE · Entrevista",due:"2026-12-17"},
+    });
+    const interviewLists = (await request([slug])).lists!;
+    const sync = (hour:number, confirmation?:string) =>
+      syncInterviews(c,owner,editor,slug,interviewLists,agenda("2026-12-17",[
+        {id:"event",summary:"Psicolaboral / Banco BICE",start:{dateTime:"2026-12-17T"+hour+":00:00Z"},end:{dateTime:"2026-12-17T"+hour+":30:00Z"}}
+      ]),"actualiza la hora de las entrevistas",confirmation);
+    const plan = await sync(13);
+    assert.ok(plan.preview);
+    assert.equal((await sync(14,plan.preview.calendar)).lists,undefined);
+    const interviewPath = [...cards, interview.id!];
+    assert.equal((await request(interviewPath)).card?.detail?.time,"");
+    await sync(13,plan.preview.calendar);
+    const savedInterview = (await request(interviewPath)).card!;
+    assert.equal(savedInterview.detail?.time,"10:00");
+    assert.deepEqual(savedInterview.detail?.labels,[1]);
+    assert.equal(savedInterview.due,"2026-12-17");
+    console.log("Calendar → hora de vencimiento OK");
     const current = await request(path);
     await request(path, "DELETE", {
       revision: current.card?.revision,
