@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { connect } from "node:tls";
 
 function mailDomain() {
@@ -51,7 +51,10 @@ async function smtpSend(message: { account: string; password: string; to: string
     await command(`RCPT TO:<${message.to}>`, 250);
     await command("DATA", 354);
     const boundary = `kanban-${Date.now().toString(36)}`;
-    const body = [`From: Mi Kanban <${message.account}>`, `To: <${message.to}>`, `Subject: =?UTF-8?B?${Buffer.from(message.subject).toString("base64")}?=`, "MIME-Version: 1.0", `Content-Type: multipart/alternative; boundary="${boundary}"`, "", `--${boundary}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(message.text), `--${boundary}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(message.html), `--${boundary}--`, ""].join("\r\n").replace(/^\./gm, "..");
+    const body = [
+      `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,
+      `Message-ID: <${randomUUID()}@${mailDomain()}>`,
+      `From: Mi Kanban <${message.account}>`, `To: <${message.to}>`, `Subject: =?UTF-8?B?${Buffer.from(message.subject).toString("base64")}?=`, "MIME-Version: 1.0", `Content-Type: multipart/alternative; boundary="${boundary}"`, "", `--${boundary}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(message.text), `--${boundary}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(message.html), `--${boundary}--`, ""].join("\r\n").replace(/^\./gm, "..");
     await command(body + "\r\n.", 250);
     await command("QUIT", 221);
   } finally { socket.destroy(); }
