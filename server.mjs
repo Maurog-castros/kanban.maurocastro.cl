@@ -9,7 +9,7 @@ try {
   );
   for (const [name, value] of Object.entries(settings)) {
     if (
-      /^CHAT_AGENT_\d+_(URL|MODEL|KEY)$/.test(name) &&
+      (name === "SMTP_PASSWORD" || /^CHAT_AGENT_\d+_(URL|MODEL|KEY)$/.test(name)) &&
       typeof value === "string"
     )
       process.env[name] ??= value;

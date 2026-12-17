@@ -11,6 +11,7 @@ export function invitationMailbox() {
 }
 
 export function invitationMailboxPassword() {
+  if (process.env.SMTP_PASSWORD) return process.env.SMTP_PASSWORD;
   const secret = process.env.NEXTAUTH_SECRET;
   if (!secret) throw Error("Falta NEXTAUTH_SECRET");
   return `${createHmac("sha256", secret).update("kanban-invitation-mailbox-v1").digest("base64url")}!aA1`;
