@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ArrowLeft, Settings, Trash2, Send, X } from "lucide-react";
+import { ArrowLeft, ExternalLink, Mail, Settings, Trash2, Send, X } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { participant, mentionStart } from "@/lib/chat";
 import type { BoardMember, Lane } from "@/lib/board";
@@ -49,6 +49,7 @@ export function Chat({
   const first = members.some((m) => m.agentId === participant.id)
     ? participant.handle
     : undefined;
+  const mailDialog = useRef<HTMLDialogElement>(null);
   const [shared, setShared] = useState(false);
   const [reminders, setReminders] = useState(false);
   const [meeting, setMeeting] = useState("");
@@ -605,24 +606,55 @@ export function Chat({
                     Calendar · {meeting}
                   </p>
                 )}
-                {!!mail?.items.length && (
-                  <details open>
-                    <summary>
-                      {mail.items.length} coincidencias de Gmail
-                    </summary>
-                    {mail.items.map((m) => (
-                      <a
-                        key={m.id}
-                        target="_blank"
-                        rel="noreferrer"
-                        href={"https://mail.google.com/mail/u/0/#all/" + m.id}
-                      >
-                        {new Date(m.at).toLocaleDateString("es-CL")} ·{" "}
-                        {m.subject}
-                        <small>{m.title}</small>
-                      </a>
-                    ))}
-                  </details>
+                {open && !!mail?.items.length && (
+                  <>
+                    <button
+                      type="button"
+                      className={s.mailLink}
+                      aria-haspopup="dialog"
+                      onClick={() => mailDialog.current?.showModal()}
+                    >
+                      <Mail size={14} aria-hidden /> Ver más detalles
+                    </button>
+                    <dialog
+                      ref={mailDialog}
+                      className={s.mailDialog}
+                      aria-labelledby="gmail-results-title"
+                      onKeyDown={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        if (event.target === event.currentTarget) event.currentTarget.close();
+                      }}
+                    >
+                      <header>
+                        <h2 id="gmail-results-title">Correos de Gmail ({mail.items.length})</h2>
+                        <button
+                          className={s.icon}
+                          type="button"
+                          aria-label="Cerrar detalles de Gmail"
+                          onClick={() => mailDialog.current?.close()}
+                        >
+                          <X size={18} />
+                        </button>
+                      </header>
+                      <div className={s.mailResults}>
+                        {mail.items.map((m) => (
+                          <a
+                            key={m.id}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            href={"https://mail.google.com/mail/u/0/#all/" + encodeURIComponent(m.id)}
+                          >
+                            <span>
+                              <small>{new Date(m.at).toLocaleDateString("es-CL", { timeZone: "America/Santiago" })}</small>
+                              <strong>{m.subject}</strong>
+                              {m.title && <span>{m.title}</span>}
+                            </span>
+                            <ExternalLink size={15} aria-label="Abrir en Gmail" />
+                          </a>
+                        ))}
+                      </div>
+                    </dialog>
+                  </>
                 )}
               </div>
             )}

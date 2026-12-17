@@ -18,8 +18,7 @@
 }
 .row,
 .tools,
-.panel.panel form,
-.panel .mail label {
+.panel.panel form {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -104,39 +103,67 @@
   margin-top: 5px;
   padding-top: 5px;
 }
-.bubble b,
-.mail small {
+.bubble b {
   display: block;
   color: #aaccff;
   font-size: 12px;
   margin-bottom: 2px;
 }
 .mail {
-  max-height: 26%;
-  overflow: auto;
-  border-top: 1px solid #394252;
-  padding-top: 7px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
   overflow-wrap: anywhere;
 }
-.panel .mail label > * {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  margin: 0;
-  accent-color: #8dbfff;
+.mail p { margin: 0; width: 100%; }
+.panel.panel .mailLink {
+  background: transparent;
+  color: #a8cfff;
+  padding: 0 3px;
+  gap: 6px;
+  min-height: 22px;
 }
-.mail details { width: 100%; }
-.mail a {
-  display: block;
-  padding: 6px;
-  background: #252e3a;
-  margin-bottom: 4px;
+.panel.panel .mailLink:hover { background: transparent; text-decoration: underline; }
+.mailDialog {
+  width: min(540px, calc(100vw - 32px));
+  max-height: min(76dvh, 640px);
+  padding: 0;
+  margin: auto;
+  background: #1b2029;
+  color: #e5ebf5;
+  border: 1px solid #414e61;
+  border-radius: 16px;
+  box-shadow: 0 16px 64px #0008;
+  overflow: hidden;
+  font: 13px/1.45 system-ui;
 }
+.mailDialog[open] { display: flex; flex-direction: column; }
+.mailDialog::backdrop { background: #050b16aa; }
+.mailDialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid #384252;
+}
+.mailDialog h2 { font-size: 16px; margin: 0; }
+.mailResults { overflow-y: auto; overscroll-behavior: contain; }
+.mailResults a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  text-decoration: none;
+  color: #a8cfff;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.mailResults a + a { border-top: 1px solid #303a49; }
+.mailResults a:hover, .mailResults a:focus-visible { background: #263141; }
+.mailResults strong { display: block; margin: 3px 0; color: #edf3ff; }
+.mailResults small { color: #afbdce; }
 .panel form {
   background: #101720;
   border: 1px solid #566883;
