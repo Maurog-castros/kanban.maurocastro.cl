@@ -4,6 +4,9 @@ export type Exchange = { question: string; answer: string };
 export type Note = { card_id: string; message: string };
 const clean = (s: string) =>
   s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export function withoutSources(text: string) {
+  return text.replace(/^\s*Fuentes consultadas\s*·[^\n]*$/gim, "").trim();
+}
 export function recentTurns(value: unknown): Exchange[] {
   if (!Array.isArray(value)) return [];
   return value.slice(-4).flatMap((v) =>
@@ -11,7 +14,7 @@ export function recentTurns(value: unknown): Exchange[] {
       ? [
           {
             question: v.question.slice(0, 1200),
-            answer: v.answer.slice(0, 1400),
+            answer: withoutSources(v.answer).slice(0, 1400),
           },
         ]
       : [],

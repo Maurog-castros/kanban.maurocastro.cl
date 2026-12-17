@@ -236,8 +236,9 @@ export async function googleConnection(service: Service) {
   await owner();
   if (service !== "gmail" && service !== "calendar") throw Error();
   const grant = await googleAccess(service);
-  if (grant.state === "expired") return "renew";
-  return connectionState(service, grant.access);
+  if (grant.state !== "active") return "renew";
+  const state = await connectionState(service, grant.access);
+  return state === "connected" ? state : "renew";
 }
 
 export async function clearChat(slug: string, mode: "private" | "shared") {

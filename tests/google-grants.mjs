@@ -35,8 +35,14 @@ test("Conectar Calendar conserva Gmail solo para la misma cuenta", () => {
   const result = grantsFor(account, old);
   assert.deepEqual(result.gmail, gmail);
   assert.equal(result.calendar.refresh, "calendar-refresh");
-  assert.equal(grantsFor({ ...account, providerAccountId: "two" }, old).gmail, undefined);
-  const again = grantsFor({ providerAccountId: "one", scope: scopes.gmail }, { ...result, sub: "one" });
+  assert.equal(
+    grantsFor({ ...account, providerAccountId: "two" }, old).gmail,
+    undefined,
+  );
+  const again = grantsFor(
+    { providerAccountId: "one", scope: scopes.gmail },
+    { ...result, sub: "one" },
+  );
   assert.deepEqual(again.calendar, result.calendar);
 });
 test("No se vuelve a OAuth con acceso activo o errores transitorios", async (t) => {
@@ -52,4 +58,43 @@ test("No se vuelve a OAuth con acceso activo o errores transitorios", async (t) 
   assert.equal(await connectionState("calendar", "test"), "connect");
   status = 503;
   await assert.rejects(connectionState("gmail", "test"));
+});
+
+test("La sesión temporal se distingue de una renovación rechazada o incompleta", async () => {
+  const { resolveGrant } = await import("../lib/google-grants.ts");
+  const grant = { access: "a", expires: 3600 };
+  const reject = async () => null;
+  assert.equal(
+    (await resolveGrant(grant, "gmail", reject, 0)).state,
+    "temporary",
+  );
+  assert.equal(
+    (await resolveGrant(grant, "gmail", reject, 3600000)).state,
+    "no_refresh",
+  );
+  const saved = { ...grant, refresh: "r" };
+  assert.equal(
+    (await resolveGrant(saved, "gmail", reject, 3600000)).state,
+    "rejected",
+  );
+  const other = async () => ({ access_token: "b", scope: scopes.calendar });
+  assert.equal(
+    (await resolveGrant(saved, "gmail", other, 3600000)).state,
+    "insufficient",
+  );
+  const renew = async () => ({ access_token: "b", scope: scopes.gmail });
+  assert.deepEqual(await resolveGrant(saved, "gmail", renew, 3600000), {
+    state: "active",
+    access: "b",
+  });
+  await assert.rejects(
+    resolveGrant(
+      saved,
+      "gmail",
+      async () => {
+        throw Error("timeout");
+      },
+      3600000,
+    ),
+  );
 });

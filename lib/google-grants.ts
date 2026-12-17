@@ -61,3 +61,27 @@ export async function connectionState(service: Service, access?: string) {
   }
   throw Error("Google no disponible");
 }
+
+export async function resolveGrant(
+  grant: Grant | undefined,
+  service: Service,
+  refresh: (
+    value: string,
+  ) => Promise<{ access_token?: string; scope?: string } | null>,
+  now = Date.now(),
+) {
+  if (!grant) return { state: "missing" as const };
+  if (grant.access && grant.expires && grant.expires * 1000 > now + 60000)
+    return {
+      state: grant.refresh ? ("active" as const) : ("temporary" as const),
+      access: grant.access,
+    };
+  if (!grant.refresh) return { state: "no_refresh" as const };
+  const renewed = await refresh(grant.refresh);
+  if (!renewed) return { state: "rejected" as const };
+  if (renewed.scope && !renewed.scope.split(" ").includes(scopes[service]))
+    return { state: "insufficient" as const };
+  if (typeof renewed.access_token !== "string" || !renewed.access_token)
+    throw Error("Google OAuth");
+  return { state: "active" as const, access: renewed.access_token };
+}

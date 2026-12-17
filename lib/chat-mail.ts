@@ -4,7 +4,7 @@ import type { Lane } from "./board";
 
 export async function checkMail(lists: Lane[], search?: string) {
   const { access, state } = await googleAccess("gmail");
-  if (!access) return { connect: true, expired: state === "expired", items: [] };
+  if (!access) return { connect: true, reason: state, items: [] };
   const cards = lists
     .flatMap((l) => l.cards.filter((c) => !c.completed))
     .map((c) => ({

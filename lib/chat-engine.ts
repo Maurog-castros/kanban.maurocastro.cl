@@ -5,6 +5,7 @@ import {
   evidence,
   offlineReason,
   recentTurns,
+  withoutSources,
   type Note,
 } from "./chat-context";
 import { checkMail } from "./chat-mail";
@@ -182,7 +183,7 @@ export async function answer(
           );
         if (typeof msg?.content !== "string" || !msg.content.trim()) break;
         return {
-          text: msg.content.trim().slice(0, 6000) + "\n\nFuentes consultadas · Kanban" + (mailResult ? " · Gmail" : "") + (gitRead ? " · GitHub" : ""),
+          text: withoutSources(msg.content).slice(0, 6000) + "\n\nFuentes consultadas · Kanban" + (mailResult ? " · Gmail" : "") + (gitRead ? " · GitHub" : ""),
           mail: mailResult,
           engine: model,
         };
@@ -202,9 +203,14 @@ export async function answer(
         mailResult = await checkMail(lists, query || "newer_than:7d -from:me");
         if (mailResult.connect)
           return {
-            text: mailResult.expired
-              ? "No pude renovar el acceso a Gmail. Abre el engranaje y pulsa Conectar Gmail para renovarlo."
-              : "Esta sesión no tiene acceso a Gmail. Abre el engranaje y pulsa Conectar Gmail.",
+            text: (mailResult.reason === "no_refresh"
+              ? "Venció el acceso temporal a Gmail y esta sesión no tiene permiso de renovación."
+              : mailResult.reason === "rejected"
+                ? "Google rechazó la renovación de Gmail."
+                : mailResult.reason === "insufficient"
+                  ? "Google no incluyó el permiso de lectura de Gmail."
+                  : "Esta sesión no tiene acceso a Gmail.") +
+              " Abre el engranaje y pulsa Conectar Gmail.",
             mail: mailResult,
             system: true,
           };

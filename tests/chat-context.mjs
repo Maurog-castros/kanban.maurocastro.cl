@@ -57,3 +57,8 @@ test("historial limitado a cuatro pares sin roles enviados por el cliente", () =
   assert.equal(result[0].answer.length, 1400);
   assert.equal(result[0].role, undefined);
 });
+
+test("No devuelve al modelo el pie de fuentes repetido", () => {
+  const answer = "Resumen\n\nFuentes consultadas · Kanban\n\nFuentes consultadas · Gmail";
+  assert.equal(recentTurns([{ question:"hola",answer }])[0].answer,"Resumen");
+});
