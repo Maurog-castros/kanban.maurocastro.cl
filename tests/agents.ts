@@ -73,10 +73,10 @@ async function test() {
     }
     type ResponseData = {
       boards?: unknown[];
-      lists?: import("../lib/board").Lane[];
+      lists?: (import("../lib/board").Lane & { revision: string })[];
       card?: import("../lib/board").Card & { archived?: boolean };
       events?: import("mysql2/promise").RowDataPacket[];
-      revision?: number;
+      revision?: number | string | null;
       id?: string;
     };
     const request = (
@@ -96,6 +96,26 @@ async function test() {
       ) as Promise<ResponseData>;
     await assert.rejects(request([], "GET", null, token()), { status: 401 });
     await assert.rejects(request([other]), { status: 404 });
+    const lists = [slug, "lists"];
+    const draft = { title: "  Pendientes  " };
+    await assert.rejects(request(lists, "POST", draft, second), { status: 403 });
+    await assert.rejects(request(lists, "POST", { title: " " }), { status: 400 });
+    await assert.rejects(request(lists, "POST", { title: first }), { status: 400 });
+    const added = await request(lists, "POST", draft);
+    const lane = [...lists, added.id!];
+    const active = (await request([slug])).lists!.at(-1)!;
+    assert.equal(active.id, added.id);
+    assert.equal(active.title, "Pendientes");
+    assert.ok(added.revision);
+    assert.equal(active.revision, added.revision);
+    const renamed = await request(lane, "PATCH", {
+      title: "Revisión", revision: added.revision,
+    });
+    assert.equal((await request([slug])).lists!.at(-1)?.title, "Revisión");
+    await assert.rejects(request(lane, "DELETE", { revision: added.revision }), { status: 409 });
+    await request(lane, "DELETE", { revision: renamed.revision });
+    assert.ok(!(await request([slug])).lists!.some(l => l.id === added.id));
+    await assert.rejects(request(lane, "PATCH", draft), { status: 404 });
     const chat = (key: string, text?: string, filter = "", path: string[] = [], name = slug) =>
       boardChat({ token: key }, name, text === undefined ? "GET" : "POST",
         path, new URLSearchParams(filter), { text }, async work => work(c));

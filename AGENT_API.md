@@ -25,6 +25,9 @@ Base `https://kanban.maurocastro.cl/api/v1/boards`. Envía `Authorization: Beare
 | --- | --- | --- |
 | GET | raíz | Identidad, tableros permitidos, rol y política |
 | GET | /{slug} | Listas activas, tareas con revisión, miembros y columnas archivadas |
+| POST | /{slug}/lists | Crea al final con `{"title":"Pendientes"}` |
+| PATCH | /{slug}/lists/{id} | Renombra con `{"title":"En curso","revision":"…"}` |
+| DELETE | /{slug}/lists/{id} | Archiva la lista con sus tarjetas sin borrarlas con `{"revision":"…"}` |
 | GET | /{slug}/chat | Últimos 80 mensajes compartidos. Admite after o before |
 | POST | /{slug}/chat | Publica un mensaje sin invocar al modelo |
 | POST | /{slug}/chat/ask | Publica una pregunta y la respuesta de IAmiko |
@@ -35,6 +38,8 @@ Base `https://kanban.maurocastro.cl/api/v1/boards`. Envía `Authorization: Beare
 | DELETE | /{slug}/cards/{id} | Archiva con revision y handoff. Conserva el historial |
 
 Las consultas de historial y tarjeta devuelven 50 eventos por página, del más nuevo al más antiguo. Para seguir, añade `before` con el valor devuelto hasta recibir null. `stamp` indica segundos Unix. Para registros anteriores a la migración, source_list y target_list son nulos y se usa la columna actual como referencia aproximada.
+
+Las listas requieren rol de editor para escribir. El título admite entre 1 y 160 caracteres. No requieren handoff. Devuelven id, title, archived, agentId y revision. Para PATCH y DELETE usa la cadena revision de la lista activa en GET /{slug} o de la última escritura. Cambia con el título, el orden o composición de las tarjetas y sus revisiones. Al archivar queda en null. Ante 409 vuelve a leer el tablero y revisa los cambios.
 
 Ejemplo de lectura en Node con la variable de entorno ya configurada
 
@@ -68,7 +73,7 @@ Cada campo de handoff admite hasta 1200 caracteres. El mínimo es 12 salvo block
 
 Se admiten title, description, completed, due (AAAA-MM-DD o cadena vacía) y detail con labels, members, checks, fields, start y time. Los campos omitidos se conservan. Envía completos los arreglos que reemplaces. Los miembros son IDs numéricos del tablero. Una lista de verificación tiene name e items con text y done. Los enlaces y portadas existentes se consultan en detail. La API no sube archivos.
 
-Las escrituras devuelven id, revision, list y archived. Ante 409, vuelve a consultar la tarea y reconcilia los cambios antes de escribir. Ante 401 detén el ciclo y revisa la clave. Ante 403 o 404 comprueba los permisos y el recurso. Para 400, 413 y 415 corrige el cuerpo. Si hay un error de red o 500, comprueba primero si el cambio ya quedó registrado.
+Las escrituras de tarjetas devuelven id, revision, list y archived. Ante 409, vuelve a consultar la tarea y reconcilia los cambios antes de escribir. Ante 401 detén el ciclo y revisa la clave. Ante 403 o 404 comprueba los permisos y el recurso. Para 400, 413 y 415 corrige el cuerpo. Si hay un error de red o 500, comprueba primero si el cambio ya quedó registrado.
 
 ## Validación
 

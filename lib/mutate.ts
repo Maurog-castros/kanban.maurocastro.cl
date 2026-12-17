@@ -54,12 +54,13 @@ export async function mutate(
     return record(c, user, key, name, source?.id ?? null, target, msg, comment);
   };
   if (a.type === "list") {
-    if (!a.id)
+    if (!a.id) {
+      created = randomUUID();
       await run(
         "INSERT INTO board_lists(id,board_id,title,position) VALUES(?,?,?,?)",
-        [randomUUID(), id, title(a.title), lists.length],
+        [created, id, title(a.title), lists.length],
       );
-    else if (has(a.id))
+    } else if (has(a.id))
       await run("UPDATE board_lists SET title=? WHERE id=?", [
         title(a.title),
         a.id,

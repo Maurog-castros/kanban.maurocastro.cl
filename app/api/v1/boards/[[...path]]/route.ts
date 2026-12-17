@@ -66,6 +66,10 @@ async function handle(
         body,
       );
       await c.commit();
+      if ("agentId" in data && path[1] === "lists")
+        console.info("agent.list", {
+          agentId: data.agentId, board: path[0], method: req.method, list: data.id,
+        });
       return json(data, req.method === "POST" ? 201 : 200);
     } catch (e) {
       await c.rollback();

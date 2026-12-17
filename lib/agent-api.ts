@@ -1,8 +1,14 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
-import { readBoard, type Card, type Detail } from "./board";
+import { readBoard, type Card, type Detail, type Lane } from "./board";
 import { check, digest, policy, validateHandoff } from "./agent-policy";
 import { history, record } from "./journal";
 import { mutate } from "./mutate";
+
+function listRevision({ id, title, cards }: Lane) {
+  return digest(JSON.stringify([
+    id, title, cards.map((card) => [card.id, card.revision]),
+  ])).toString("hex");
+}
 
 function dateValid(value: string) {
   if (!value) return true;
@@ -182,7 +188,7 @@ export async function executeAgent(
         name: b.name,
         role: b.role,
         description: b.preferences.description,
-        lists: b.lists,
+        lists: b.lists.map((lane) => ({ ...lane, revision: listRevision(lane) })),
         archivedLists,
         members,
       };
@@ -229,6 +235,29 @@ export async function executeAgent(
   }
   const create = method === "POST",
     archive = method === "DELETE";
+  if (resource === "lists") {
+    check(create ? !key : !!key && (archive || method === "PATCH"), "Ruta inválida", 404);
+    check(object(body) && Object.keys(body).every((field) =>
+      (field === "title" && !archive) || (field === "revision" && !create)
+    ), "Cuerpo inválido");
+    const current = b.lists.find((lane) => lane.id === key);
+    if (!create) {
+      check(current, "Lista inexistente", 404);
+      check(body.revision === listRevision(current),
+        "Revisión desactualizada. Vuelve a leer el tablero.", 409);
+    }
+    const title = archive ? current?.title : body.title;
+    check(typeof title === "string" && title.trim() && title.length <= 160, "Título inválido");
+    check(archive || !/kb_[a-f0-9]{64}/i.test(title), "No incluyas claves API en las listas");
+    const result = await mutate(c, user, slug, archive
+      ? { type: "archive", id: key }
+      : { type: "list", id: key, title });
+    const id = result.created || key;
+    const updated = result.lists.find((lane) => lane.id === id);
+    if (archive ? updated : !updated) throw Error("Cambio de lista no confirmado");
+    return { id, title: updated?.title ?? title, archived: archive,
+      revision: updated ? listRevision(updated) : null, agentId: user };
+  }
   check(resource === "cards" && (create ? !key : !!key), "Ruta inválida", 404);
   check(
     object(body) &&
