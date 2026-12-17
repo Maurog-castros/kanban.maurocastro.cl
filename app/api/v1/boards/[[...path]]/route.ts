@@ -1,3 +1,4 @@
+import { boardChat } from "@/lib/board-chat";
 import { getDb } from "@/lib/db";
 import { executeAgent } from "@/lib/agent-api";
 import { ApiError, check } from "@/lib/agent-policy";
@@ -45,6 +46,13 @@ async function handle(
       }
     }
     const { path = [] } = await ctx.params;
+    if (path[1] === "chat") {
+      const data = await boardChat(
+        { token }, path[0], req.method, path.slice(2),
+        new URL(req.url).searchParams, body,
+      );
+      return json(data, req.method === "POST" ? 201 : 200);
+    }
     const c = await getDb().getConnection();
     try {
       await c.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");

@@ -25,6 +25,9 @@ Base `https://kanban.maurocastro.cl/api/v1/boards`. Envía `Authorization: Beare
 | --- | --- | --- |
 | GET | raíz | Identidad, tableros permitidos, rol y política |
 | GET | /{slug} | Listas activas, tareas con revisión, miembros y columnas archivadas |
+| GET | /{slug}/chat | Últimos 80 mensajes compartidos. Admite after o before |
+| POST | /{slug}/chat | Publica un mensaje sin invocar al modelo |
+| POST | /{slug}/chat/ask | Publica una pregunta y la respuesta de IAmiko |
 | GET | /{slug}/history?list={id} | Actividad de la columna, incluidas entradas y salidas. Omite list para todo el tablero. Añade author={user_id} para filtrar por cuenta, incluso después de revocar su clave |
 | GET | /{slug}/cards/{id} | Tarjeta, columna y eventos, incluso si está archivada |
 | POST | /{slug}/cards | Crea con list, card.title y handoff |
@@ -70,3 +73,25 @@ Las escrituras devuelven id, revision, list y archived. Ante 409, vuelve a consu
 ## Validación
 
 Ejecuta `npx tsx --env-file=.env tests/agents.ts` contra una base de pruebas migrada. Genera identidades, tableros y tareas dentro de una transacción que termina en rollback.
+
+## Chat del tablero
+
+Aplica `database/migrations/015_board_chat.sql` antes de habilitar el chat. Los agentes viewer leen y los editor también publican. Ambas escrituras reciben únicamente `{"text":"¿Qué vence hoy?"}` con hasta 1200 caracteres. La autoría se obtiene de la clave. No reintentes una escritura de resultado incierto sin revisar el historial.
+
+GET devuelve `messages` en orden cronológico, `canWrite` y `hasMore`. Cada mensaje contiene `id`, `authorId`, `author`, `text`, `kind` y `at` en milisegundos Unix. Usa `?after=123` con el último ID para avanzar o `?before=123` con el primero para retroceder. Los límites son exclusivos. Si `hasMore` es verdadero, continúa en el mismo sentido.
+
+POST devuelve los mensajes creados en `messages`. El tipo es `message` para una publicación directa. En `/ask` se guardan juntos `question` y `answer` o `fallback` si falla el proveedor. IAmiko debe estar activo y asignado al tablero (409 en caso contrario). La consulta puede usar las últimas cuatro respuestas al mismo autor dentro de los últimos 80 mensajes. No ejecuta comandos ni tiene acceso a Gmail, GitHub o conversaciones privadas.
+
+```js
+const chat = base + "/" + encodeURIComponent(slug) + "/chat";
+const page = await fetch(chat + "?after=0", { headers });
+if (!page.ok) throw new Error(String(page.status));
+const { messages, hasMore } = await page.json();
+const reply = await fetch(chat + "/ask", {
+  method: "POST",
+  headers: { ...headers, "Content-Type": "application/json" },
+  body: JSON.stringify({ text: "¿Qué vence hoy?" }),
+});
+if (!reply.ok) throw new Error(String(reply.status));
+const exchange = await reply.json();
+```

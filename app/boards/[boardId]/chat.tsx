@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import { participant, mentionStart } from "@/lib/chat";
 import type { BoardMember, Lane } from "@/lib/board";
 import { chat, connectGitHub } from "./chat-actions";
+import { SharedChat } from "./shared-chat";
 import { runMailJob } from "./mail-job";
 import s from "./chat.module.css";
 
@@ -38,6 +39,7 @@ export function Chat({
   const first = members.some((m) => m.agentId === participant.id)
     ? participant.handle
     : undefined;
+  const [shared, setShared] = useState(false);
   const [cursor, setCursor] = useState(-1);
   const [connections, showConnections] = useState(false);
   const [status, setStatus] = useState("");
@@ -88,11 +90,11 @@ export function Chat({
     };
   }, [first, slug, retry]);
   useEffect(() => {
-    if (open) {
+    if (open && !shared) {
       field.current?.focus();
       notify(false);
     }
-  }, [open, notify]);
+  }, [open, notify, shared]);
   useEffect(() => {
     const feed = log.current;
     if (!feed || !open || !messages.length) return;
@@ -202,7 +204,9 @@ export function Chat({
       }}
     >
       <div className={s.row}>
-        <strong>Chat de agentes</strong>
+        <button aria-pressed={!shared} onClick={() => setShared(false)}>Privado</button>
+        <button aria-pressed={shared} onClick={() => setShared(true)}>Tablero</button>
+        {!shared && (
         <button
           style={{ marginLeft: "auto" }}
           aria-expanded={connections}
@@ -210,10 +214,12 @@ export function Chat({
         >
           Conexiones
         </button>
+        )}
         <button aria-label="Cerrar chat" onClick={close}>
           <X size={18} />
         </button>
       </div>
+      {shared ? (open && <SharedChat key={slug} slug={slug} userId={userId} bot={!!first} />) : <>
       {connections && (
         <div className={s.connections}>
           <button
@@ -479,6 +485,7 @@ export function Chat({
           <Send size={18} />
         </button>
       </form>
+      </>}
     </aside>
   );
 }

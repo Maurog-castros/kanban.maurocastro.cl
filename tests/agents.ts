@@ -1,3 +1,5 @@
+import { boardChat } from "../lib/board-chat";
+import { participant } from "../lib/chat";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { getDb } from "../lib/db";
@@ -91,6 +93,47 @@ async function test() {
       ) as Promise<ResponseData>;
     await assert.rejects(request([], "GET", null, token()), { status: 401 });
     await assert.rejects(request([other]), { status: 404 });
+    const chat = (key: string, text?: string, filter = "", path: string[] = [], name = slug) =>
+      boardChat({ token: key }, name, text === undefined ? "GET" : "POST",
+        path, new URLSearchParams(filter), { text }, async work => work(c));
+    await assert.rejects(chat(token()), { status: 401 });
+    await assert.rejects(chat(first, undefined, "", [], other), { status: 404 });
+    await assert.rejects(chat(second, "denegado"), { status: 403 });
+    await assert.rejects(chat(first, " "), { status: 400 });
+    await assert.rejects(chat(first, undefined, "after=-1"), { status: 400 });
+    await assert.rejects(chat(first, "hola", "", ["ask"]), { status: 409 });
+    const posted = (await chat(first, "mensaje")).messages[0];
+    assert.equal(posted.authorId, editor);
+    assert.equal((await chat(second)).messages[0].text, "mensaje");
+    assert.equal((await chat(second, undefined, "after=" + posted.id)).messages.length, 0);
+    const original = participant.id;
+    const originalFetch = globalThis.fetch;
+    const prefix = "CHAT_AGENT_" + viewer + "_";
+    try {
+      participant.id = viewer;
+      delete process.env[prefix + "URL"];
+      const asked = await chat(first, "pendientes", "", ["ask"]);
+      assert.deepEqual(asked.messages.map(m=>m.kind), ["question","fallback"]);
+      assert.equal((await chat(second, undefined, "before=" + asked.messages[0].id)).messages.length, 1);
+      process.env[prefix + "URL"] = "https://provider.invalid";
+      process.env[prefix + "MODEL"] = "mock";
+      let offered: string[] = [];
+      globalThis.fetch = async (_, init) => {
+        const request = JSON.parse(String(init?.body));
+        offered = request.tools.map((t: { function: { name: string } }) => t.function.name);
+        return Response.json({ choices: [{ message: { content: "Respuesta de prueba" } }] });
+      };
+      const reply = await chat(first, "Consulta Gmail y GitHub", "", ["ask"]);
+      assert.deepEqual(offered, ["tablero"]);
+      assert.equal(reply.messages[1].kind, "answer");
+      assert.equal(reply.messages[1].authorId, viewer);
+    } finally {
+      globalThis.fetch = originalFetch;
+      delete process.env[prefix + "URL"];
+      delete process.env[prefix + "MODEL"];
+      participant.id = original;
+    }
+    console.log("Chat compartido OK");
     const root = await request([]);
     assert.equal(root.boards?.length, 1);
     const [a, b] = (await request([slug])).lists!;

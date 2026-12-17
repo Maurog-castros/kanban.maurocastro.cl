@@ -129,14 +129,7 @@ function changes(data: Record<string, unknown>, old?: Card): Card {
   );
   return card;
 }
-export async function executeAgent(
-  c: PoolConnection,
-  token: string,
-  path: string[],
-  method: string,
-  query: URLSearchParams,
-  body: unknown,
-) {
+export async function authenticateAgent(c: PoolConnection, token: string) {
   check(/^kb_[a-f0-9]{64}$/.test(token), "Clave inválida", 401);
   const [[agent]] = await c.execute<RowDataPacket[]>(
     `SELECT a.user_id,a.owner_id,u.display_name FROM agent_accounts a JOIN users u ON u.id=a.user_id JOIN users o ON o.id=a.owner_id WHERE a.key_hash=? AND a.revoked_at IS NULL AND u.status='active' AND o.status='active' FOR UPDATE`,
@@ -152,6 +145,18 @@ export async function executeAgent(
     `SELECT b.slug,b.name,b.id,m.role FROM board_members m JOIN boards b ON b.id=m.board_id WHERE m.user_id=? AND m.member_type='agent' AND b.owner_id=? AND b.archived_at IS NULL`,
     [user, agent.owner_id],
   );
+  return { agent, user, boards };
+}
+
+export async function executeAgent(
+  c: PoolConnection,
+  token: string,
+  path: string[],
+  method: string,
+  query: URLSearchParams,
+  body: unknown,
+) {
+  const { agent, user, boards } = await authenticateAgent(c, token);
   if (!path.length && method === "GET")
     return { agent: { id: user, name: agent.display_name }, boards, policy };
   const [slug, resource, key] = path;

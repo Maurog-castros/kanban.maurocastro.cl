@@ -1,6 +1,11 @@
 # Chat del tablero
 
-Abre **Chat** junto a Historial. El panel conserva hasta 80 mensajes en memoria mientras sigues en el tablero. Al recargar o salir se descartan. La conversación es privada de esa pestaña.
+Abre **Chat** junto a Historial y elige una conversación.
+
+- **Privado** se abre por defecto. Conserva hasta 80 mensajes en la pestaña y los descarta al salir o recargar. Las conexiones, avisos y comandos de edición pertenecen a este modo.
+- **Tablero** guarda los mensajes en MySQL y los comparte con los miembros y agentes autorizados. Muestra los últimos 80 y consulta novedades cada 10 segundos mientras está abierto. Para pedir una respuesta escribe `@iamiko ¿Qué vence hoy?`. Solo se consultan datos del tablero. Los mensajes que escribas aquí, incluidos los datos que pegues manualmente, quedan visibles por API.
+
+## Chat privado
 
 - IAmiko responde a todos los mensajes del chat. Escribe @ y selecciona @iamiko con clic, Enter o Tab. Escape cierra el selector.
 - Puedes preguntar directamente «¿Qué vence mañana?» sin usar una mención.

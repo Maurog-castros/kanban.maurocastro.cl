@@ -1,4 +1,5 @@
 "use server";
+import { boardChat } from "@/lib/board-chat";
 import { owner, readBoard, type Lane } from "@/lib/board";
 import { getDb } from "@/lib/db";
 import { command, participant, mentions, normalize } from "@/lib/chat";
@@ -168,4 +169,11 @@ export async function chat(
       text: "Para editar usa una sola mención y un comando del menú de ayuda.",
     };
   return answer(user, agentId, handle, lists, notes, text, history);
+}
+
+export async function sharedChat(slug: string, text?: string, ask = false) {
+  return boardChat(
+    { user: await owner() }, slug, text === undefined ? "GET" : "POST",
+    ask ? ["ask"] : [], new URLSearchParams(), { text },
+  );
 }
