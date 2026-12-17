@@ -3,7 +3,7 @@ import { clearHistory, privateBoard, readPrivate, storePrivate } from "@/lib/pri
 import { eventsFor, targetDay, type Agenda } from "@/lib/agenda";
 import { timeRequest } from "@/lib/interview-times";
 import { syncInterviews } from "@/lib/sync-interviews";
-import { accessToken } from "@/lib/google-session";
+import { accessToken, googleAccess } from "@/lib/google-session";
 import { connectionState, type Service } from "@/lib/google-grants";
 import { calendarAnswer } from "@/lib/chat-calendar";
 import { boardChat } from "@/lib/board-chat";
@@ -235,7 +235,9 @@ export async function upcomingMeetings() {
 export async function googleConnection(service: Service) {
   await owner();
   if (service !== "gmail" && service !== "calendar") throw Error();
-  return connectionState(service, await accessToken(service));
+  const grant = await googleAccess(service);
+  if (grant.state === "expired") return "renew";
+  return connectionState(service, grant.access);
 }
 
 export async function clearChat(slug: string, mode: "private" | "shared") {

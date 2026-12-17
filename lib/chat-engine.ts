@@ -202,7 +202,9 @@ export async function answer(
         mailResult = await checkMail(lists, query || "newer_than:7d -from:me");
         if (mailResult.connect)
           return {
-            text: "Conecta Gmail para consultar tu correo.",
+            text: mailResult.expired
+              ? "No pude renovar el acceso a Gmail. Abre el engranaje y pulsa Conectar Gmail para renovarlo."
+              : "Esta sesión no tiene acceso a Gmail. Abre el engranaje y pulsa Conectar Gmail.",
             mail: mailResult,
             system: true,
           };

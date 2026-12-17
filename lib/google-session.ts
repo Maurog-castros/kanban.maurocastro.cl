@@ -11,11 +11,15 @@ export async function googleSession() {
 }
 
 export async function accessToken(service: Service = "gmail") {
+  return (await googleAccess(service)).access;
+}
+
+export async function googleAccess(service: Service) {
   const grant = (await googleSession())?.[service] as Grant | undefined;
-  if (!grant) return;
-  if (grant.expires && grant.expires * 1000 > Date.now() + 60000)
-    return grant.access;
-  if (!grant.refresh) return;
+  if (!grant) return { state: "missing" as const };
+  if (grant.access && grant.expires && grant.expires * 1000 > Date.now() + 60000)
+    return { state: "active" as const, access: grant.access };
+  if (!grant.refresh) return { state: "expired" as const };
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     signal: AbortSignal.timeout(6000),
@@ -27,6 +31,8 @@ export async function accessToken(service: Service = "gmail") {
     }),
   });
   const data = await r.json();
-  if (r.ok && data.access_token) return data.access_token as string;
+  if (r.ok && typeof data.access_token === "string" && data.access_token)
+    return { state: "active" as const, access: data.access_token };
   if (data.error !== "invalid_grant") throw Error("Google OAuth");
+  return { state: "expired" as const };
 }

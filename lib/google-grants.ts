@@ -21,7 +21,12 @@ export function grantsFor(
   const allowed = new Set(account.scope?.split(" "));
   const grants: Session = {};
   for (const service of Object.keys(scopes) as Service[]) {
-    if (!allowed.has(scopes[service])) continue;
+    if (!allowed.has(scopes[service])) {
+      // A login or incremental authorization can omit an existing connection.
+      // Keep its own credentials, never those of the newly connected service.
+      if (same?.[service]) grants[service] = same[service];
+      continue;
+    }
     grants[service] = {
       access: account.access_token,
       expires: account.expires_at,

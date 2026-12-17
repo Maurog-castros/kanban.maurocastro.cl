@@ -28,7 +28,7 @@ export const authOptions: NextAuthOptions = {
       if (account) {
         delete token.gmail;
         delete token.calendar;
-        const previous = account.refresh_token ? null : await googleSession();
+        const previous = await googleSession();
         Object.assign(token, grantsFor(account, previous));
       }
       return token;

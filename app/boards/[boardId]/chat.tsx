@@ -301,7 +301,8 @@ export function Chat({
           setChecking(true);
           setGoogleStatus("Comprobando acceso...");
           try {
-            if ((await googleConnection(service)) === "connected") {
+            const state = await googleConnection(service);
+            if (state === "connected") {
               setGoogleStatus(label + " ya tiene acceso de lectura.");
               if (service === "gmail" && mail?.connect) setMail(undefined);
               return;
@@ -313,6 +314,7 @@ export function Chat({
                 scope: "openid email profile " + scopes[service],
                 include_granted_scopes: "true",
                 access_type: "offline",
+                ...(state === "renew" ? { prompt: "consent" } : {}),
               },
             );
           } catch {

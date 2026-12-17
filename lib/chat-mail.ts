@@ -1,10 +1,10 @@
-import { accessToken } from "./google-session";
+import { accessToken, googleAccess } from "./google-session";
 import { normalize } from "./chat";
 import type { Lane } from "./board";
 
 export async function checkMail(lists: Lane[], search?: string) {
-  const access = await accessToken();
-  if (!access) return { connect: true, items: [] };
+  const { access, state } = await googleAccess("gmail");
+  if (!access) return { connect: true, expired: state === "expired", items: [] };
   const cards = lists
     .flatMap((l) => l.cards.filter((c) => !c.completed))
     .map((c) => ({

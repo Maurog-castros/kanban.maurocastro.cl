@@ -16,12 +16,28 @@ test("La renovación solo se conserva para el mismo usuario y permiso", () => {
   );
   assert.deepEqual(
     grantsFor({ ...account, scope: "openid email profile" }, old),
-    {},
+    { gmail: old.gmail },
   );
   assert.equal(
     grantsFor({ ...account, refresh_token: "new" }, old).gmail.refresh,
     "new",
   );
+});
+test("Conectar Calendar conserva Gmail solo para la misma cuenta", () => {
+  const gmail = { access: "mail", refresh: "mail-refresh" };
+  const old = { sub: "one", gmail };
+  const account = {
+    providerAccountId: "one",
+    scope: scopes.calendar,
+    access_token: "calendar",
+    refresh_token: "calendar-refresh",
+  };
+  const result = grantsFor(account, old);
+  assert.deepEqual(result.gmail, gmail);
+  assert.equal(result.calendar.refresh, "calendar-refresh");
+  assert.equal(grantsFor({ ...account, providerAccountId: "two" }, old).gmail, undefined);
+  const again = grantsFor({ providerAccountId: "one", scope: scopes.gmail }, { ...result, sub: "one" });
+  assert.deepEqual(again.calendar, result.calendar);
 });
 test("No se vuelve a OAuth con acceso activo o errores transitorios", async (t) => {
   let status = 200;
