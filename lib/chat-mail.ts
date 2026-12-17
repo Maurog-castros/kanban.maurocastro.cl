@@ -4,23 +4,23 @@ import { NextRequest } from "next/server";
 import { normalize } from "./chat";
 import type { Lane } from "./board";
 
-async function accessToken() {
+export async function accessToken(service: "gmail" | "calendar" = "gmail") {
   const req = new NextRequest("https://localhost", {
     headers: { cookie: (await cookies()).toString() },
   });
   const token = await getToken({ req });
-  const gmail = token?.gmail as
+  const grant = token?.[service] as
     { access: string; expires: number; refresh?: string } | undefined;
-  if (!gmail) return;
-  if (gmail.expires * 1000 > Date.now() + 60000) return gmail.access;
-  if (!gmail.refresh) return;
+  if (!grant) return;
+  if (grant.expires * 1000 > Date.now() + 60000) return grant.access;
+  if (!grant.refresh) return;
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     signal: AbortSignal.timeout(6000),
     body: new URLSearchParams({
       client_id: process.env.GOOGLE_CLIENT_ID!,
       client_secret: process.env.GOOGLE_CLIENT_SECRET!,
-      refresh_token: gmail.refresh,
+      refresh_token: grant.refresh,
       grant_type: "refresh_token",
     }),
   });

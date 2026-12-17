@@ -5,6 +5,14 @@ Abre **Chat** junto a Historial y elige una conversación.
 - **Privado** se abre por defecto. Conserva hasta 80 mensajes en la pestaña y los descarta al salir o recargar. Las conexiones, avisos y comandos de edición pertenecen a este modo.
 - **Tablero** guarda los mensajes en MySQL y los comparte con los miembros y agentes autorizados. Muestra los últimos 80 y consulta novedades cada 10 segundos mientras está abierto. Para pedir una respuesta escribe `@iamiko ¿Qué vence hoy?`. Solo se consultan datos del tablero. Los mensajes que escribas aquí, incluidos los datos que pegues manualmente, quedan visibles por API.
 
+## Agenda privada
+
+Habilita Google Calendar API en el proyecto OAuth de Kanban. En **Privado → Conexiones → Conectar Google Calendar · lectura** autoriza `calendar.events.readonly`. El acceso está vinculado a la sesión de Google. Si vuelves a iniciar sesión y faltan permisos, reconecta la cuenta.
+
+Pregunta «Revisa mi agenda de hoy» o «Compara mis reuniones del 2026-12-17 con las invitaciones de Gmail». Se consulta el calendario principal para un día de Santiago. La aplicación calcula horarios y cruces directamente, sin enviar los eventos al modelo. Excluye cancelaciones, invitaciones rechazadas y ubicaciones de trabajo. Separa eventos de día completo y omite los eventos marcados como libres al calcular cruces.
+
+Se muestran posibles diferencias con tarjetas activas que vencen ese día. Si pides Gmail o invitaciones, se comparan hasta 15 asuntos de los últimos 30 días. Las coincidencias por palabras son orientativas. En Conexiones puedes activar avisos dentro del panel durante los 15 minutos previos a cada evento del día. Se revisan cada minuto mientras el tablero esté abierto.
+
 ## Chat privado
 
 - IAmiko responde a todos los mensajes del chat. Escribe @ y selecciona @iamiko con clic, Enter o Tab. Escape cierra el selector.

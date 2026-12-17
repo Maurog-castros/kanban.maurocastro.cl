@@ -1,4 +1,5 @@
 "use server";
+import { calendarAnswer } from "@/lib/chat-calendar";
 import { boardChat } from "@/lib/board-chat";
 import { owner, readBoard, type Lane } from "@/lib/board";
 import { getDb } from "@/lib/db";
@@ -176,4 +177,9 @@ export async function sharedChat(slug: string, text?: string, ask = false) {
     { user: await owner() }, slug, text === undefined ? "GET" : "POST",
     ask ? ["ask"] : [], new URLSearchParams(), { text },
   );
+}
+
+export async function upcomingMeetings() {
+  await owner();
+  return calendarAnswer("hoy", [], false, true);
 }

@@ -123,7 +123,9 @@ async function test() {
         offered = request.tools.map((t: { function: { name: string } }) => t.function.name);
         return Response.json({ choices: [{ message: { content: "Respuesta de prueba" } }] });
       };
-      const reply = await chat(first, "Consulta Gmail y GitHub", "", ["ask"]);
+      const blocked = await chat(first, "Consulta Gmail y GitHub", "", ["ask"]);
+      assert.equal(blocked.messages[1].kind, "fallback");
+      const reply = await chat(first, "Consulta el tablero", "", ["ask"]);
       assert.deepEqual(offered, ["tablero"]);
       assert.equal(reply.messages[1].kind, "answer");
       assert.equal(reply.messages[1].authorId, viewer);

@@ -25,8 +25,12 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, account }) {
       if (account) {
         delete token.gmail;
-        if (account.scope?.split(" ").includes("https://www.googleapis.com/auth/gmail.readonly")) {
-          token.gmail = {
+        delete token.calendar;
+        const scopes = account.scope?.split(" ") ?? [];
+        for (const service of ["gmail", "calendar"]) {
+          const scope = service === "gmail" ? "gmail.readonly" : "calendar.events.readonly";
+          if (!scopes.includes("https://www.googleapis.com/auth/" + scope)) continue;
+          token[service] = {
             access: account.access_token,
             expires: account.expires_at,
             refresh: account.refresh_token,

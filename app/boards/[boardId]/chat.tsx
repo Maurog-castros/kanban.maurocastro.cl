@@ -4,7 +4,7 @@ import { Mail, Send, X } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { participant, mentionStart } from "@/lib/chat";
 import type { BoardMember, Lane } from "@/lib/board";
-import { chat, connectGitHub } from "./chat-actions";
+import { chat, connectGitHub, upcomingMeetings } from "./chat-actions";
 import { SharedChat } from "./shared-chat";
 import { runMailJob } from "./mail-job";
 import s from "./chat.module.css";
@@ -40,6 +40,8 @@ export function Chat({
     ? participant.handle
     : undefined;
   const [shared, setShared] = useState(false);
+  const [reminders, setReminders] = useState(false);
+  const [meeting, setMeeting] = useState("");
   const [cursor, setCursor] = useState(-1);
   const [connections, showConnections] = useState(false);
   const [status, setStatus] = useState("");
@@ -53,6 +55,25 @@ export function Chat({
     log = useRef<HTMLDivElement>(null);
   const storage = "kanban:mail:" + userId + ":" + slug;
   const markNew = useEffectEvent(() => notify(!open));
+  const showMeeting = useEffectEvent((text: string) => {
+    if (text && text !== meeting) markNew();
+    setMeeting(text);
+  });
+  useEffect(() => {
+    if (!reminders) return;
+    let active = true;
+    async function poll() {
+      try {
+        const result = await upcomingMeetings();
+        if (active) showMeeting(result.text);
+      } catch {
+        if (active) showMeeting("No se pudo verificar Calendar.");
+      }
+    }
+    void poll();
+    const timer = setInterval(poll, 60000);
+    return () => { active = false; clearInterval(timer); };
+  }, [reminders]);
   const [retry, setRetry] = useState(0);
   const [jobNotice, setJobNotice] = useState("");
   const receiveJob = useEffectEvent(
@@ -222,6 +243,16 @@ export function Chat({
       {shared ? (open && <SharedChat key={slug} slug={slug} userId={userId} bot={!!first} />) : <>
       {connections && (
         <div className={s.connections}>
+          <button onClick={() => signIn("google", { callbackUrl: location.href }, {
+            scope: "openid email profile https://www.googleapis.com/auth/calendar.events.readonly",
+            include_granted_scopes: "true",
+            access_type: "offline",
+            prompt: "consent",
+          })}>Conectar Google Calendar · lectura</button>
+          <label>
+            <input type="checkbox" checked={reminders} onChange={e => setReminders(e.target.checked)} />
+            Avisar 15 min antes mientras esté abierto el tablero
+          </label>
           <button
             onClick={() =>
               signIn(
@@ -230,6 +261,7 @@ export function Chat({
                 {
                   scope:
                     "openid email profile https://www.googleapis.com/auth/gmail.readonly",
+                  include_granted_scopes: "true",
                   access_type: "offline",
                   prompt: "consent",
                 },
@@ -287,6 +319,7 @@ export function Chat({
             <div className={s.tools}>
               {[
                 "¿Qué vence hoy?",
+                "Revisa mi agenda de hoy",
                 "Analiza los pendientes",
                 "Últimos cambios",
                 "Revisa mi correo",
@@ -366,6 +399,7 @@ export function Chat({
       </div>
       {first && (
         <div className={s.mail}>
+          {reminders && meeting && <p role="status" style={{whiteSpace:"pre-line"}}>Calendar · {meeting}</p>}
           <label title="Revisar Gmail cada 5 minutos mientras el tablero esté abierto">
             <input
               type="checkbox"
@@ -384,7 +418,8 @@ export function Chat({
                   {
                     scope:
                       "openid email profile https://www.googleapis.com/auth/gmail.readonly",
-                    access_type: "offline",
+                      include_granted_scopes: "true",
+                      access_type: "offline",
                     prompt: "consent",
                   },
                 )
