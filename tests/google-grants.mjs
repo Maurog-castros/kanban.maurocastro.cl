@@ -98,3 +98,15 @@ test("La sesión temporal se distingue de una renovación rechazada o incompleta
     ),
   );
 });
+
+test("Cambiar de cuenta sin conceder Gmail no hereda el buzón anterior", () => {
+  const previous = { sub: "owner", gmail: { access: "a", refresh: "b" } };
+  const member = { providerAccountId: "member", scope: "openid email profile" };
+  assert.deepEqual(grantsFor(member, previous), {});
+  const connected = grantsFor({
+    ...member, scope: scopes.gmail, access_token: "c", refresh_token: "d",
+  }, previous);
+  assert.equal(connected.gmail.access, "c");
+  assert.equal(connected.gmail.refresh, "d");
+  assert.equal(previous.gmail.access, "a");
+});

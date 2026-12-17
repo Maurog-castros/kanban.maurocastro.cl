@@ -50,14 +50,19 @@ export const authOptions: NextAuthOptions = {
 
       const email = googleProfile.email.toLowerCase();
       const allowedEmails = getAllowedGoogleEmails();
-      const [[invitation]] = await getDb().execute<
+      const [[access]] = await getDb().execute<
         import("mysql2/promise").RowDataPacket[]
       >(
-        "SELECT id FROM board_invitations WHERE email=? AND accepted_at IS NULL AND expires_at>NOW() LIMIT 1",
-        [email],
+        `SELECT id FROM board_invitations WHERE email=? AND accepted_at IS NULL AND expires_at>NOW()
+         UNION ALL
+         SELECT u.id FROM users u JOIN board_members m ON m.user_id=u.id
+         JOIN boards b ON b.id=m.board_id AND b.archived_at IS NULL
+         WHERE u.email=? AND u.google_subject=? AND u.status='active'
+           AND m.member_type='human' AND b.owner_id<>u.id LIMIT 1`,
+        [email, email, googleProfile.sub],
       );
 
-      if (!allowedEmails.has(email) && !invitation) {
+      if (!allowedEmails.has(email) && !access) {
         return false;
       }
 

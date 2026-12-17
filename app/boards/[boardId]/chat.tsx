@@ -46,9 +46,8 @@ export function Chat({
   notify: (v: boolean) => void;
   disabled: boolean;
 }) {
-  const first = members.some((m) => m.agentId === participant.id)
-    ? participant.handle
-    : undefined;
+  const assigned = members.some((m) => m.agentId === participant.id);
+  const handle = participant.handle;
   const mailDialog = useRef<HTMLDialogElement>(null);
   const [shared, setShared] = useState(false);
   const [reminders, setReminders] = useState(false);
@@ -72,7 +71,7 @@ export function Chat({
     if (clearing || !canClear || !window.confirm(warning)) return;
     setClearing(true);
     try {
-      await clearChat(slug, shared ? "shared" : "private");
+      await clearChat(userId, slug, shared ? "shared" : "private");
       if (shared) setRevision((r) => r + 1);
       else {
         setMessages([]);
@@ -114,7 +113,7 @@ export function Chat({
     let active = true;
     async function poll() {
       try {
-        const result = await upcomingMeetings();
+        const result = await upcomingMeetings(userId);
         if (active) showMeeting(result.text);
       } catch {
         if (active) showMeeting("No se pudo verificar Calendar.");
@@ -126,7 +125,7 @@ export function Chat({
       active = false;
       clearInterval(timer);
     };
-  }, [reminders]);
+  }, [reminders, userId]);
   const [retry, setRetry] = useState(0);
   const [jobNotice, setJobNotice] = useState("");
   const receiveJob = useEffectEvent(
@@ -140,7 +139,7 @@ export function Chat({
     },
   );
   useEffect(() => {
-    if (!first) return;
+    if (!assigned) return;
     let active = true;
     runMailJob(slug)
       .then((result) => {
@@ -155,11 +154,11 @@ export function Chat({
     return () => {
       active = false;
     };
-  }, [first, slug, retry]);
+  }, [assigned, slug, retry]);
   useEffect(() => {
     if (!open || shared || loaded) return;
     let active = true;
-    privateHistory(slug)
+    privateHistory(userId, slug)
       .then((page) => {
         if (!active) return;
         setLoaded(true);
@@ -178,12 +177,12 @@ export function Chat({
     return () => {
       active = false;
     };
-  }, [slug, open, shared, loaded]);
+  }, [slug, open, shared, loaded, userId]);
   async function older() {
     if (!before || loading) return;
     setLoading(true);
     try {
-      const page = await privateHistory(slug, before);
+      const page = await privateHistory(userId, slug, before);
       prepend.current = log.current?.scrollHeight ?? 0;
       setMessages((old) => [...page.messages, ...old]);
       setBefore(page.before);
@@ -221,7 +220,7 @@ export function Chat({
     let active = true;
     async function poll() {
       try {
-        const r = await chat(slug, "", "");
+        const r = await chat(userId, slug, "", "");
         if (!active || !r.mail) return;
         setMail(r.mail);
         setFailed(false);
@@ -244,26 +243,25 @@ export function Chat({
       active = false;
       clearInterval(timer);
     };
-  }, [watch, slug, storage]);
+  }, [watch, slug, storage, userId]);
   function add(m: Omit<Message, "at">) {
     setMessages((old) => [...old, { ...m, at: Date.now() }]);
   }
   async function send(prior?: Message) {
     const text = prior?.request || input.trim();
-    if (!loaded || busy || !text || !first) return;
+    if (!loaded || busy || !text) return;
     setCursor(-1);
     if (!prior) {
       add({ from: "Tú", text });
       setInput("");
     } else setMessages((old) => old.filter((x) => x !== prior));
-    const handle = first;
     setBusy(true);
     try {
       const turns = messages
         .filter((m) => m.from === handle && m.formatted)
         .slice(-4)
         .map((m) => ({ question: m.request, answer: m.text }));
-      const r = await chat(slug, text, handle, prior?.preview, turns);
+      const r = await chat(userId, slug, text, handle, prior?.preview, turns);
       if (r.unsaved) setUnsaved(true);
       if (r.lists) update(r.lists);
       if (r.mail) {
@@ -302,7 +300,7 @@ export function Chat({
           setChecking(true);
           setGoogleStatus("Comprobando acceso...");
           try {
-            const state = await googleConnection(service);
+            const state = await googleConnection(userId, service);
             if (state === "connected") {
               setGoogleStatus(label + " ya tiene acceso de lectura.");
               if (service === "gmail" && mail?.connect) setMail(undefined);
@@ -336,10 +334,10 @@ export function Chat({
     setInput(value);
     field.current?.focus();
   }
-  const start = first && cursor >= 0 ? mentionStart(input, cursor) : -1;
+  const start = cursor >= 0 ? mentionStart(input, cursor) : -1;
   function complete() {
-    if (start < 0 || !first) return;
-    const prefix = input.slice(0, start) + first + " ";
+    if (start < 0) return;
+    const prefix = input.slice(0, start) + handle + " ";
     insert(prefix + input.slice(cursor).replace(/^\w* */, ""));
     requestAnimationFrame(() =>
       field.current?.setSelectionRange(prefix.length, prefix.length),
@@ -520,13 +518,12 @@ export function Chat({
               key={revision}
               slug={slug}
               userId={userId}
-              bot={!!first}
+              bot={assigned}
             />
           )
         ) : (
           <>
             <div className={s.feed} ref={log} role="log">
-              {!first && <p>Asigna IAmiko al tablero para empezar.</p>}
               {!loaded && !historyError && <p>Cargando historial…</p>}
               {before && (
                 <button disabled={loading} onClick={older}>
@@ -599,7 +596,7 @@ export function Chat({
                 </div>
               )}
             </div>
-            {first && ((reminders && meeting) || !!mail?.items.length) && (
+            {((reminders && meeting) || !!mail?.items.length) && (
               <div className={s.mail}>
                 {reminders && meeting && (
                   <p role="status" style={{ whiteSpace: "pre-line" }}>
@@ -680,13 +677,12 @@ export function Chat({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={complete}
                   >
-                    {first}
+                    {handle}
                     <small>Enter ↵</small>
                   </button>
                 </div>
               )}
               <textarea
-                disabled={!first}
                 aria-autocomplete="list"
                 aria-controls={start >= 0 ? "chat-agents" : undefined}
                 aria-activedescendant={start >= 0 ? "chat-iamiko" : undefined}

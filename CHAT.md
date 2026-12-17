@@ -15,7 +15,7 @@ Se muestran posibles diferencias con tarjetas activas que vencen ese día. Si pi
 
 ## Chat privado
 
-- IAmiko responde a todos los mensajes del chat. Escribe @ y selecciona @iamiko con clic, Enter o Tab. Escape cierra el selector.
+- Todos los miembros pueden consultar a IAmiko en privado sin asignarlo al tablero. Cada cuenta conecta su propio Gmail. Para editar, tanto el miembro como el agente asignado necesitan permiso de edición. En el chat compartido solo responde si está asignado. Escribe @ y selecciona @iamiko con clic, Enter o Tab. Escape cierra el selector.
 - Puedes preguntar directamente «¿Qué vence mañana?» sin usar una mención.
 - Usa `fecha Checkr | 2026-12-18`, `mueve Checkr | Etapa final`, `completa Checkr` o `reabre Checkr`. Usa un fragmento único del título. Revisa la vista previa y pulsa **Aplicar cambio**. El historial registra el agente y el ID del solicitante.
 - Ejemplos de preguntas son `¿En qué tarea debo enviar el CV en inglés?` y luego `¿quién me lo pidió?`. Se usan los últimos cuatro intercambios de ese agente en la pestaña.

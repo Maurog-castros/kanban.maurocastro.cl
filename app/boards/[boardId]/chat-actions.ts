@@ -32,7 +32,15 @@ export async function connectGitHub(data: FormData) {
   return setGitHub(await owner(), String(data.get("token") || "").trim());
 }
 
+// A stale tab may still hold private messages after a Google account switch.
+async function chatUser(expected: number) {
+  const user = await owner();
+  if (user !== expected) throw Error("La cuenta cambió. Recarga el tablero.");
+  return user;
+}
+
 export async function chat(
+  expected: number,
   slug: string,
   text: string,
   handle: string,
@@ -46,7 +54,7 @@ export async function chat(
     (!auto && (handle !== participant.handle || !text.trim()))
   )
     throw Error();
-  const user = await owner();
+  const user = await chatUser(expected);
   const db = getDb();
   const board = await privateBoard(db, user, slug);
   if (!auto && !confirm) await storePrivate(db, user, board, "user", text);
@@ -61,8 +69,8 @@ export async function chat(
   return result;
 }
 
-export async function privateHistory(slug: string, before?: number) {
-  return readPrivate(getDb(), await owner(), slug, before);
+export async function privateHistory(expected: number, slug: string, before?: number) {
+  return readPrivate(getDb(), await chatUser(expected), slug, before);
 }
 
 async function respond(user: number, board: number, slug: string, text: string, handle: string, auto: boolean, confirm?: Preview, history?: unknown): Promise<Reply> {
@@ -88,20 +96,21 @@ async function respond(user: number, board: number, slug: string, text: string, 
     if (b.id !== board) throw Error();
     lists = b.lists;
     const [rows] = await c.execute<RowDataPacket[]>(
-      "SELECT u.id,u.display_name name,m.role,a.revoked_at,u.status FROM board_members m JOIN boards b ON b.id=m.board_id JOIN users u ON u.id=m.user_id JOIN agent_accounts a ON a.user_id=u.id AND a.owner_id=b.owner_id WHERE m.board_id=? AND m.member_type='agent'" +
+      `SELECT m.role FROM agent_accounts a
+       JOIN users u ON u.id=a.user_id AND u.status='active'
+       JOIN boards b ON b.id=?
+       LEFT JOIN board_members m ON m.board_id=b.id AND m.user_id=a.user_id
+         AND m.member_type='agent' AND b.owner_id=a.owner_id
+       WHERE a.user_id=? AND a.revoked_at IS NULL` +
         (confirm ? " FOR UPDATE" : ""),
-      [b.id],
+      [b.id, participant.id],
     );
-    const i = rows.findIndex(
-      (r) =>
-        Number(r.id) === participant.id &&
-        !r.revoked_at &&
-        r.status === "active",
-    );
-    if (i < 0) throw Error();
+    if (!rows.length) return { system: true, text: "IAmiko no está disponible." };
+    // Private answers use the member's access. Only assigned editors can write.
+    const canEdit = b.role !== "viewer" && rows[0].role === "editor";
     agentId = participant.id;
     if (schedule) {
-      if (b.role === "viewer" || rows[i].role !== "editor")
+      if (!canEdit)
         return {text:"Se requieren permisos de edición para ambos."};
       if (confirm && (!("calendar" in confirm) || typeof confirm.calendar !== "string")) throw Error();
       const result = await syncInterviews(c, user, agentId, slug, lists, schedule, text, confirm?.calendar);
@@ -114,7 +123,7 @@ async function respond(user: number, board: number, slug: string, text: string, 
       : command(mentions(text).length ? text : handle + " " + text, handle);
     if (confirm && !cmd) throw Error();
     if (cmd) {
-      if (b.role === "viewer" || rows[i].role !== "editor")
+      if (!canEdit)
         return { text: "Se requieren permisos de edición para ambos." };
       const found = lists
         .flatMap((l) => l.cards.map((card) => ({ card, l })))
@@ -227,13 +236,13 @@ export async function sharedChat(slug: string, text?: string, ask = false, befor
   );
 }
 
-export async function upcomingMeetings() {
-  await owner();
+export async function upcomingMeetings(expected: number) {
+  await chatUser(expected);
   return calendarAnswer("hoy", [], false, true);
 }
 
-export async function googleConnection(service: Service) {
-  await owner();
+export async function googleConnection(expected: number, service: Service) {
+  await chatUser(expected);
   if (service !== "gmail" && service !== "calendar") throw Error();
   const grant = await googleAccess(service);
   if (grant.state !== "active") return "renew";
@@ -241,6 +250,6 @@ export async function googleConnection(service: Service) {
   return state === "connected" ? state : "renew";
 }
 
-export async function clearChat(slug: string, mode: "private" | "shared") {
-  await clearHistory(getDb(), await owner(), slug, mode);
+export async function clearChat(expected: number, slug: string, mode: "private" | "shared") {
+  await clearHistory(getDb(), await chatUser(expected), slug, mode);
 }
