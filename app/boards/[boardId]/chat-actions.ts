@@ -9,7 +9,7 @@ import { calendarAnswer } from "@/lib/chat-calendar";
 import { boardChat } from "@/lib/board-chat";
 import { owner, readBoard, type Lane } from "@/lib/board";
 import { getDb } from "@/lib/db";
-import { command, participant, mentions, normalize } from "@/lib/chat";
+import { type Speaker, command, participant, mentions, normalize } from "@/lib/chat";
 import { checkMail } from "@/lib/chat-mail";
 import { answer } from "@/lib/chat-engine";
 import { setGitHub } from "@/lib/chat-github";
@@ -88,6 +88,7 @@ async function respond(user: number, board: number, slug: string, text: string, 
   }
   const c = await getDb().getConnection();
   let notes: Note[] = [];
+  let speaker: Speaker;
   let lists: Lane[],
     agentId = 0;
   try {
@@ -96,16 +97,21 @@ async function respond(user: number, board: number, slug: string, text: string, 
     if (b.id !== board) throw Error();
     lists = b.lists;
     const [rows] = await c.execute<RowDataPacket[]>(
-      `SELECT m.role FROM agent_accounts a
+      `SELECT m.role,actor.display_name,actor.email FROM agent_accounts a
+       JOIN users actor ON actor.id=? AND actor.status='active'
        JOIN users u ON u.id=a.user_id AND u.status='active'
        JOIN boards b ON b.id=?
        LEFT JOIN board_members m ON m.board_id=b.id AND m.user_id=a.user_id
          AND m.member_type='agent' AND b.owner_id=a.owner_id
        WHERE a.user_id=? AND a.revoked_at IS NULL` +
         (confirm ? " FOR UPDATE" : ""),
-      [b.id, participant.id],
+      [user, b.id, participant.id],
     );
     if (!rows.length) return { system: true, text: "IAmiko no está disponible." };
+    speaker = {
+      mode: "private", name: String(rows[0].display_name), email: String(rows[0].email),
+      board: b.name, role: b.role,
+    };
     // Private answers use the member's access. Only assigned editors can write.
     const canEdit = b.role !== "viewer" && rows[0].role === "editor";
     agentId = participant.id;
@@ -226,7 +232,7 @@ async function respond(user: number, board: number, slug: string, text: string, 
     return {
       text: "Para sincronizar horarios escribe «actualiza las horas de las entrevistas de hoy». Para cambiar la fecha usa «fecha Título | AAAA-MM-DD».",
     };
-  return answer(user, agentId, handle, lists, notes, text, history);
+  return answer(user, agentId, handle, lists, notes, text, history, speaker);
 }
 
 export async function sharedChat(slug: string, text?: string, ask = false, before?: number) {

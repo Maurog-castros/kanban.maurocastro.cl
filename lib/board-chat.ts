@@ -47,7 +47,7 @@ async function authorize(
     "token" in caller ? await authenticateAgent(c, caller.token) : null;
   const user = "user" in caller ? caller.user : account!.user;
   const [matches] = await c.execute<RowDataPacket[]>(
-    `SELECT b.id,b.slug,m.role FROM boards b JOIN board_members m ON m.board_id=b.id
+    `SELECT b.id,b.slug,b.name,u.display_name,m.role FROM boards b JOIN board_members m ON m.board_id=b.id
      JOIN users u ON u.id=m.user_id WHERE b.slug=? AND m.user_id=? AND u.status='active'
      AND b.archived_at IS NULL` + (write ? " FOR UPDATE" : ""),
     [slug, user],
@@ -78,7 +78,10 @@ async function authorize(
     );
     check(bot, "IAmiko no está disponible en este tablero", 409);
   }
-  return { board: Number(board.id), user, canWrite: board.role !== "viewer" };
+  return {
+    board: Number(board.id), user, canWrite: board.role !== "viewer",
+    speaker: { mode: "board" as const, name: String(board.display_name), role: String(board.role), board: String(board.name) },
+  };
 }
 
 async function page(c: PoolConnection, board: number, query: URLSearchParams) {
@@ -143,7 +146,7 @@ export async function boardChat(
         ? [{ question: messages[i - 1].text, answer: m.text }]
         : [],
     );
-    return { board, user, text, lists, turns };
+    return { board, user, text, lists, turns, speaker: access.speaker };
   });
   if (prepared.result) return prepared.result;
   // Never hold the board lock or a pool connection during inference.
@@ -155,7 +158,7 @@ export async function boardChat(
     [],
     prepared.text,
     prepared.turns,
-    "board",
+    prepared.speaker,
   );
   return run(async (c) => {
     const { board, user } = await authorize(c, caller, slug, true, true);

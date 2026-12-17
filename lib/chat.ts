@@ -15,6 +15,34 @@ export function mentionStart(value: string, cursor: number) {
 
 export const normalize = (s: string) =>
   s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export type Speaker = { name: string; role: string; board: string } & (
+  | { mode: "private"; email: string }
+  | { mode: "board" }
+);
+
+export function speakerContext(speaker: Speaker) {
+  const roles: Record<string, string> = {
+    owner: "propietario", admin: "administrador", editor: "editor", viewer: "solo lectura",
+  };
+  return {
+    nombre: speaker.name.includes("@") ? "" : speaker.name.trim(),
+    rol: roles[speaker.role] || "miembro",
+    tablero: speaker.board,
+  };
+}
+
+export function identityReply(question: string, speaker: Speaker) {
+  const q = normalize(question).replace(/[¿?¡!.,]/g, " ").trim().replace(/\s+/g, " ");
+  if (!/^(?:hola )?(?:quien soy(?: yo)?|como me llamo|cual es mi (?:nombre|rol|correo|email)|que rol tengo|con que cuenta estoy)(?: en (?:este|el) tablero)?$/.test(q))
+    return;
+  const { nombre, rol, tablero } = speakerContext(speaker);
+  if (speaker.mode === "board" && /correo|email|cuenta/.test(q))
+    return "Puedes consultar tu cuenta en el chat privado.";
+  const account = speaker.mode === "private" ? speaker.email : "";
+  const who = nombre && account ? nombre + " (" + account + ")" : nombre || account;
+  return (who ? "Eres " + who + ". " : "") + "Tu rol en «" + tablero + "» es " + rol + ".";
+}
+
 export function handles(people: { id: number; name: string }[]) {
   const base = people.map(
     (p) =>

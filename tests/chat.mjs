@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { command, handles, mentions, mentionStart, report } from "../lib/chat.ts";
+import { identityReply, speakerContext, command, handles, mentions, mentionStart, report } from "../lib/chat.ts";
 
 test("solo menciones completas y explícitas", () => {
   assert.deepEqual(mentions("persona@claude.cl hola"), []);
@@ -28,4 +28,14 @@ test("selector de IAmiko al escribir @ o un prefijo", () => {
   assert.equal(mentionStart("a@ia", 4), -1);
   assert.equal(mentionStart("@claude", 7), -1);
   assert.equal(mentionStart("@iamiko", 7), -1);
+});
+
+test("Identidad de la sesión, sin correo en contexto del modelo ni chat compartido", () => {
+  const member = { mode: "private", name: "Ana", email: "ana@example.org", board: "Ventas", role: "editor" };
+  assert.equal(identityReply("¿Quién soy?", member), "Eres Ana (ana@example.org). Tu rol en «Ventas» es editor.");
+  assert.deepEqual(speakerContext(member), { nombre: "Ana", rol: "editor", tablero: "Ventas" });
+  const shared = { ...member, mode: "board", role: "owner" };
+  assert.equal(identityReply("quien soy", shared), "Eres Ana. Tu rol en «Ventas» es propietario.");
+  assert.doesNotMatch(identityReply("¿Cuál es mi correo?", shared), /@/);
+  assert.equal(identityReply("revisa mi correo", member), undefined);
 });
