@@ -1,10 +1,19 @@
 "use client";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Mail, Send, X } from "lucide-react";
+import { ArrowLeft, Settings, Trash2, Send, X } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { participant, mentionStart } from "@/lib/chat";
 import type { BoardMember, Lane } from "@/lib/board";
-import { chat, connectGitHub, upcomingMeetings } from "./chat-actions";
+import { scopes, type Service } from "@/lib/google-grants";
+import { MessageTime } from "./message-time";
+import {
+  clearChat,
+  privateHistory,
+  chat,
+  connectGitHub,
+  upcomingMeetings,
+  googleConnection,
+} from "./chat-actions";
 import { SharedChat } from "./shared-chat";
 import { runMailJob } from "./mail-job";
 import s from "./chat.module.css";
@@ -14,7 +23,8 @@ type Message = {
   from: string;
   text: string;
   request?: string;
-  engine?: string;
+  formatted?: boolean;
+  at: number;
   preview?: Result["preview"];
 };
 export function Chat({
@@ -44,10 +54,49 @@ export function Chat({
   const [meeting, setMeeting] = useState("");
   const [cursor, setCursor] = useState(-1);
   const [connections, showConnections] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState("");
+  const [receipt, setReceipt] = useState("");
+  const [revision, setRevision] = useState(0);
+  const canClear =
+    !shared || members.some((m) => m.id === userId && m.role === "owner");
+  function leaveSettings() {
+    setClearError("");
+    showConnections(false);
+  }
+  async function erase() {
+    const warning = shared
+      ? "¿Borrar todo el chat del tablero para todos los miembros? No se puede deshacer."
+      : "¿Borrar todo tu historial privado de este tablero? No se puede deshacer.";
+    if (clearing || !canClear || !window.confirm(warning)) return;
+    setClearing(true);
+    try {
+      await clearChat(slug, shared ? "shared" : "private");
+      if (shared) setRevision((r) => r + 1);
+      else {
+        setMessages([]);
+        setBefore(undefined);
+        setHistoryError("");
+        setUnsaved(false);
+        setMail(undefined);
+      }
+      leaveSettings();
+    } catch {
+      setClearError("No se pudo confirmar el borrado. Revisa el historial.");
+    } finally {
+      setClearing(false);
+    }
+  }
   const [status, setStatus] = useState("");
   const [messages, setMessages] = useState<Message[]>([]),
     [input, setInput] = useState(""),
     [busy, setBusy] = useState(false);
+  const [before, setBefore] = useState<number>();
+  const [loading, setLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [unsaved, setUnsaved] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const prepend = useRef(0);
   const [watch, setWatch] = useState(false),
     [mail, setMail] = useState<Result["mail"]>(),
     [failed, setFailed] = useState(false);
@@ -72,7 +121,10 @@ export function Chat({
     }
     void poll();
     const timer = setInterval(poll, 60000);
-    return () => { active = false; clearInterval(timer); };
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, [reminders]);
   const [retry, setRetry] = useState(0);
   const [jobNotice, setJobNotice] = useState("");
@@ -82,14 +134,7 @@ export function Chat({
       if (result.lists) update(result.lists);
       if (result.connect) setMail({ connect: true, items: [] });
       setJobNotice(result.notice || "");
-      if (result.receipt) {
-        const text = result.receipt;
-        setMessages((old) =>
-          old.some((m) => m.text === text)
-            ? old
-            : [...old, { from: participant.handle, text }],
-        );
-      }
+      if (result.receipt) setReceipt(result.receipt);
       if (!open) notify(true);
     },
   );
@@ -111,14 +156,57 @@ export function Chat({
     };
   }, [first, slug, retry]);
   useEffect(() => {
-    if (open && !shared) {
+    if (!open || shared || loaded) return;
+    let active = true;
+    privateHistory(slug)
+      .then((page) => {
+        if (!active) return;
+        setLoaded(true);
+        setMessages((old) =>
+          [...page.messages, ...old].sort((a, b) => a.at - b.at),
+        );
+        setBefore(page.before);
+        setHistoryError("");
+      })
+      .catch(() => {
+        if (active)
+          setHistoryError(
+            "No se pudo cargar el historial. Cierra y abre el chat para reintentar.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug, open, shared, loaded]);
+  async function older() {
+    if (!before || loading) return;
+    setLoading(true);
+    try {
+      const page = await privateHistory(slug, before);
+      prepend.current = log.current?.scrollHeight ?? 0;
+      setMessages((old) => [...page.messages, ...old]);
+      setBefore(page.before);
+      setHistoryError("");
+    } catch {
+      setHistoryError("No se pudieron cargar los mensajes anteriores.");
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => {
+    if (open && !shared && !connections) {
       field.current?.focus();
       notify(false);
     }
-  }, [open, notify, shared]);
+  }, [open, notify, shared, connections]);
   useEffect(() => {
     const feed = log.current;
     if (!feed || !open || !messages.length) return;
+    if (prepend.current) {
+      feed.scrollTop += feed.scrollHeight - prepend.current;
+      prepend.current = 0;
+      return;
+    }
     const last = feed.lastElementChild;
     if (last && last.clientHeight > feed.clientHeight) {
       feed.scrollTop +=
@@ -126,7 +214,7 @@ export function Chat({
     } else {
       feed.scrollTop = feed.scrollHeight;
     }
-  }, [messages, open, busy]);
+  }, [messages, open, busy, shared, connections]);
   useEffect(() => {
     if (!watch) return;
     let active = true;
@@ -156,12 +244,12 @@ export function Chat({
       clearInterval(timer);
     };
   }, [watch, slug, storage]);
-  function add(m: Message) {
-    setMessages((old) => [...old.slice(-79), m]);
+  function add(m: Omit<Message, "at">) {
+    setMessages((old) => [...old, { ...m, at: Date.now() }]);
   }
   async function send(prior?: Message) {
     const text = prior?.request || input.trim();
-    if (busy || !text || !first) return;
+    if (!loaded || busy || !text || !first) return;
     setCursor(-1);
     if (!prior) {
       add({ from: "Tú", text });
@@ -171,10 +259,11 @@ export function Chat({
     setBusy(true);
     try {
       const turns = messages
-        .filter((m) => m.from === handle && m.engine)
+        .filter((m) => m.from === handle && m.formatted)
         .slice(-4)
         .map((m) => ({ question: m.request, answer: m.text }));
       const r = await chat(slug, text, handle, prior?.preview, turns);
+      if (r.unsaved) setUnsaved(true);
       if (r.lists) update(r.lists);
       if (r.mail) {
         setMail(r.mail);
@@ -187,7 +276,7 @@ export function Chat({
         text: r.text,
         request: text,
         preview: r.preview,
-        engine: r.engine,
+        formatted: !!r.engine,
       });
     } catch {
       add({
@@ -200,6 +289,44 @@ export function Chat({
     }
     setBusy(false);
     field.current?.focus();
+  }
+  const [checking, setChecking] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState("");
+  function connectButton(service: Service) {
+    const label = service === "gmail" ? "Gmail" : "Google Calendar";
+    return (
+      <button
+        disabled={checking}
+        onClick={async () => {
+          setChecking(true);
+          setGoogleStatus("Comprobando acceso...");
+          try {
+            if ((await googleConnection(service)) === "connected") {
+              setGoogleStatus(label + " ya tiene acceso de lectura.");
+              if (service === "gmail" && mail?.connect) setMail(undefined);
+              return;
+            }
+            await signIn(
+              "google",
+              { callbackUrl: location.href },
+              {
+                scope: "openid email profile " + scopes[service],
+                include_granted_scopes: "true",
+                access_type: "offline",
+              },
+            );
+          } catch {
+            setGoogleStatus(
+              "No se pudo comprobar el acceso. Intenta nuevamente.",
+            );
+          } finally {
+            setChecking(false);
+          }
+        }}
+      >
+        Conectar {label} · lectura
+      </button>
+    );
   }
   function insert(value: string) {
     setCursor(-1);
@@ -221,306 +348,364 @@ export function Chat({
       hidden={!open}
       aria-label="Chat de agentes"
       onKeyDown={(e) => {
-        if (e.key === "Escape") close();
+        if (e.key !== "Escape") return;
+        if (connections) leaveSettings();
+        else close();
       }}
     >
       <div className={s.row}>
-        <button aria-pressed={!shared} onClick={() => setShared(false)}>Privado</button>
-        <button aria-pressed={shared} onClick={() => setShared(true)}>Tablero</button>
-        {!shared && (
-        <button
-          style={{ marginLeft: "auto" }}
-          aria-expanded={connections}
-          onClick={() => showConnections(!connections)}
-        >
-          Conexiones
-        </button>
+        {connections && (
+          <button
+            className={s.icon}
+            aria-label="Volver al chat"
+            disabled={clearing}
+            onClick={leaveSettings}
+          >
+            <ArrowLeft size={18} />
+          </button>
         )}
-        <button aria-label="Cerrar chat" onClick={close}>
+        <strong>
+          {connections
+            ? "Configuración"
+            : shared
+              ? "Chat del tablero"
+              : "Chat privado"}
+        </strong>
+        {!connections && (
+          <button
+            className={s.icon}
+            title="Configuración del chat"
+            aria-label="Configuración del chat"
+            onClick={() => showConnections(true)}
+          >
+            <Settings size={18} />
+          </button>
+        )}
+        <button
+          className={s.icon}
+          aria-label="Cerrar chat"
+          onClick={() => {
+            leaveSettings();
+            close();
+          }}
+        >
           <X size={18} />
         </button>
       </div>
-      {shared ? (open && <SharedChat key={slug} slug={slug} userId={userId} bot={!!first} />) : <>
       {connections && (
         <div className={s.connections}>
-          <button onClick={() => signIn("google", { callbackUrl: location.href }, {
-            scope: "openid email profile https://www.googleapis.com/auth/calendar.events.readonly",
-            include_granted_scopes: "true",
-            access_type: "offline",
-            prompt: "consent",
-          })}>Conectar Google Calendar · lectura</button>
-          <label>
-            <input type="checkbox" checked={reminders} onChange={e => setReminders(e.target.checked)} />
-            Avisar 15 min antes mientras esté abierto el tablero
-          </label>
-          <button
-            onClick={() =>
-              signIn(
-                "google",
-                { callbackUrl: location.href },
-                {
-                  scope:
-                    "openid email profile https://www.googleapis.com/auth/gmail.readonly",
-                  include_granted_scopes: "true",
-                  access_type: "offline",
-                  prompt: "consent",
-                },
-              )
-            }
-          >
-            Conectar Gmail · lectura
-          </button>
-          <p>
-            GitHub privado ·{" "}
-            <a
-              href="https://github.com/settings/personal-access-tokens/new"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Crear token fine-grained
-            </a>{" "}
-            con lectura de Issues y Pull requests en los repositorios elegidos.
-          </p>
-          <form
-            action={async (data) => {
-              try {
-                setStatus(await connectGitHub(data));
-              } catch {
-                setStatus("No se pudo conectar a GitHub.");
-              }
-            }}
-          >
-            <input
-              aria-label="Token de GitHub"
-              placeholder="github_pat_…"
-              type="password"
-              autoComplete="off"
-              name="token"
-              required
-            />
-            <button>Conectar</button>
-          </form>
-          <button
-            onClick={async () => setStatus(await connectGitHub(new FormData()))}
-          >
-            Desconectar GitHub
-          </button>
-          <p role="status">{status}</p>
-          Al pedir correo o GitHub, el modelo recibe extractos de los
-          resultados.
-        </div>
-      )}
-      <div className={s.feed} ref={log} role="log">
-        {!first ? (
-          <p>Asigna IAmiko al tablero para empezar.</p>
-        ) : (
-          <>
-            <p>IAmiko responde a todos tus mensajes. La mención es opcional.</p>
-            <div className={s.tools}>
-              {[
-                "¿Qué vence hoy?",
-                "Revisa mi agenda de hoy",
-                "Analiza los pendientes",
-                "Últimos cambios",
-                "Revisa mi correo",
-              ].map((q) => (
-                <button key={q} onClick={() => insert(q)}>
-                  {q}
-                </button>
-              ))}
-            </div>
-            <details>
-              <summary>Cómo actualizar una tarjeta</summary>
-              {[
-                "fecha Título | AAAA-MM-DD",
-                "mueve Título | Lista",
-                "completa Título",
-                "reabre Título",
-              ].map((cmd) => (
-                <button key={cmd} onClick={() => insert(first + " " + cmd)}>
-                  {first} {cmd}
-                </button>
-              ))}
-            </details>
-          </>
-        )}
-        {messages.map((m, i) => (
-          <div key={i} className={s.bubble} data-own={m.from === "Tú"}>
-            <b>
-              {m.from}
-              {m.engine && <small> · {m.engine}</small>}
-            </b>
-            {m.engine
-              ? m.text
-                  .split(/(\*\*[^*\n]+\*\*)/g)
-                  .map((part, i) =>
-                    i % 2 ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
-                  )
-              : m.text.split("\n• ").map((part, index) =>
-                  index ? (
-                    <span className={s.entry} key={index}>
-                      {part}
-                    </span>
-                  ) : (
-                    part
-                  ),
-                )}
-            {m.preview && (
-              <div className={s.tools}>
-                <button disabled={busy || disabled} onClick={() => send(m)}>
-                  Aplicar cambio
-                </button>
-                <button
-                  onClick={() =>
-                    setMessages((old) => old.filter((x) => x !== m))
-                  }
-                >
-                  Cancelar
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
-        {busy && <p>Consultando…</p>}
-        {jobNotice && (
-          <div role="status">
-            <p>{jobNotice}</p>
+          <h3>Conversación</h3>
+          <div className={s.tools}>
             <button
+              disabled={clearing}
+              aria-pressed={!shared}
               onClick={() => {
-                setJobNotice("Consultando…");
-                setRetry((n) => n + 1);
+                setShared(false);
+                leaveSettings();
               }}
-              disabled={jobNotice === "Consultando…"}
             >
-              Reintentar
+              Privado
+            </button>
+            <button
+              disabled={clearing}
+              aria-pressed={shared}
+              onClick={() => {
+                setShared(true);
+                leaveSettings();
+              }}
+            >
+              Tablero
             </button>
           </div>
-        )}
-      </div>
-      {first && (
-        <div className={s.mail}>
-          {reminders && meeting && <p role="status" style={{whiteSpace:"pre-line"}}>Calendar · {meeting}</p>}
-          <label title="Revisar Gmail cada 5 minutos mientras el tablero esté abierto">
-            <input
-              type="checkbox"
-              checked={watch}
-              onChange={(e) => setWatch(e.target.checked)}
-            />{" "}
-            <Mail size={14} /> Avisos cada 5 min
-          </label>
-          {failed && <p>Gmail no disponible.</p>}
-          {mail?.connect && (
+          {shared && (
+            <p>
+              Los miembros y agentes del tablero pueden leer los mensajes.
+              Escribe @iamiko para consultar el tablero.
+            </p>
+          )}
+          {canClear && (
             <button
-              onClick={() =>
-                signIn(
-                  "google",
-                  { callbackUrl: location.href },
-                  {
-                    scope:
-                      "openid email profile https://www.googleapis.com/auth/gmail.readonly",
-                      include_granted_scopes: "true",
-                      access_type: "offline",
-                    prompt: "consent",
-                  },
-                )
-              }
+              className={s.erase}
+              disabled={clearing || busy || loading || (!shared && !loaded)}
+              onClick={erase}
             >
-              Conectar Gmail · lectura
+              <Trash2 size={15} />
+              {shared
+                ? "Borrar todo el chat del tablero"
+                : "Borrar todo el chat privado"}
             </button>
           )}
-          {!!mail?.items.length && (
-            <details open>
-              <summary>{mail.items.length} coincidencias de Gmail</summary>
-              {mail.items.map((m) => (
+          {clearError && <p role="alert">{clearError}</p>}
+          {!shared && (
+            <>
+              <h3>Conexiones y avisos</h3>
+              {connectButton("calendar")}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={reminders}
+                  onChange={(e) => setReminders(e.target.checked)}
+                />
+                Avisar 15 min antes mientras esté abierto el tablero
+              </label>
+              {connectButton("gmail")}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={watch}
+                  onChange={(e) => setWatch(e.target.checked)}
+                />{" "}
+                Revisar Gmail cada 5 minutos
+              </label>
+              {failed && <p>Gmail no disponible.</p>}
+              {receipt && (
+                <details>
+                  <summary>Última actualización de Gmail</summary>
+                  {receipt}
+                </details>
+              )}
+              {googleStatus && <p role="status">{googleStatus}</p>}
+              <p>
+                GitHub privado ·{" "}
                 <a
-                  key={m.id}
+                  href="https://github.com/settings/personal-access-tokens/new"
                   target="_blank"
                   rel="noreferrer"
-                  href={"https://mail.google.com/mail/u/0/#all/" + m.id}
                 >
-                  {new Date(m.at).toLocaleDateString("es-CL")} · {m.subject}
-                  <small>{m.title}</small>
-                </a>
-              ))}
-            </details>
+                  Crear token fine-grained
+                </a>{" "}
+                con lectura de Issues y Pull requests en los repositorios
+                elegidos.
+              </p>
+              <form
+                action={async (data) => {
+                  try {
+                    setStatus(await connectGitHub(data));
+                  } catch {
+                    setStatus("No se pudo conectar a GitHub.");
+                  }
+                }}
+              >
+                <input
+                  aria-label="Token de GitHub"
+                  placeholder="github_pat_…"
+                  type="password"
+                  autoComplete="off"
+                  name="token"
+                  required
+                />
+                <button>Conectar</button>
+              </form>
+              <button
+                onClick={async () =>
+                  setStatus(await connectGitHub(new FormData()))
+                }
+              >
+                Desconectar GitHub
+              </button>
+              <p role="status">{status}</p>
+              Al pedir correo o GitHub, el modelo recibe extractos de los
+              resultados.
+            </>
           )}
         </div>
       )}
-      <form
-        className={s.composer}
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-      >
-        {start >= 0 && (
-          <div
-            className={s.suggestions}
-            role="listbox"
-            id="chat-agents"
-            aria-label="Participantes"
-          >
-            <button
-              id="chat-iamiko"
-              type="button"
-              role="option"
-              aria-selected="true"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={complete}
+      <div className={s.dialogue} hidden={connections}>
+        {shared ? (
+          open && (
+            <SharedChat
+              key={revision}
+              slug={slug}
+              userId={userId}
+              bot={!!first}
+            />
+          )
+        ) : (
+          <>
+            <div className={s.feed} ref={log} role="log">
+              {!first && <p>Asigna IAmiko al tablero para empezar.</p>}
+              {!loaded && !historyError && <p>Cargando historial…</p>}
+              {before && (
+                <button disabled={loading} onClick={older}>
+                  Ver mensajes anteriores
+                </button>
+              )}
+              {historyError && <p role="alert">{historyError}</p>}
+              {messages.map((m, i) => (
+                <div key={i} className={s.bubble} data-own={m.from === "Tú"}>
+                  <b>
+                    {m.from}
+                    <MessageTime at={m.at} />
+                  </b>
+                  {m.formatted
+                    ? m.text
+                        .split(/(\*\*[^*\n]+\*\*)/g)
+                        .map((part, i) =>
+                          i % 2 ? (
+                            <strong key={i}>{part.slice(2, -2)}</strong>
+                          ) : (
+                            part
+                          ),
+                        )
+                    : m.text.split("\n• ").map((part, index) =>
+                        index ? (
+                          <span className={s.entry} key={index}>
+                            {part}
+                          </span>
+                        ) : (
+                          part
+                        ),
+                      )}
+                  {m.preview && (
+                    <div className={s.tools}>
+                      <button
+                        disabled={busy || disabled}
+                        onClick={() => send(m)}
+                      >
+                        Aplicar cambio
+                      </button>
+                      <button
+                        onClick={() =>
+                          setMessages((old) => old.filter((x) => x !== m))
+                        }
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {unsaved && (
+                <p role="alert">
+                  Una respuesta no pudo guardarse en el historial.
+                </p>
+              )}
+              {busy && <p>Consultando…</p>}
+              {jobNotice && (
+                <div role="status">
+                  <p>{jobNotice}</p>
+                  <button
+                    onClick={() => {
+                      setJobNotice("Consultando…");
+                      setRetry((n) => n + 1);
+                    }}
+                    disabled={jobNotice === "Consultando…"}
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              )}
+            </div>
+            {first && ((reminders && meeting) || !!mail?.items.length) && (
+              <div className={s.mail}>
+                {reminders && meeting && (
+                  <p role="status" style={{ whiteSpace: "pre-line" }}>
+                    Calendar · {meeting}
+                  </p>
+                )}
+                {!!mail?.items.length && (
+                  <details open>
+                    <summary>
+                      {mail.items.length} coincidencias de Gmail
+                    </summary>
+                    {mail.items.map((m) => (
+                      <a
+                        key={m.id}
+                        target="_blank"
+                        rel="noreferrer"
+                        href={"https://mail.google.com/mail/u/0/#all/" + m.id}
+                      >
+                        {new Date(m.at).toLocaleDateString("es-CL")} ·{" "}
+                        {m.subject}
+                        <small>{m.title}</small>
+                      </a>
+                    ))}
+                  </details>
+                )}
+              </div>
+            )}
+            <form
+              className={s.composer}
+              onSubmit={(e) => {
+                e.preventDefault();
+                send();
+              }}
             >
-              {first}
-              <small>Enter ↵</small>
-            </button>
-          </div>
+              {start >= 0 && (
+                <div
+                  className={s.suggestions}
+                  role="listbox"
+                  id="chat-agents"
+                  aria-label="Participantes"
+                >
+                  <button
+                    id="chat-iamiko"
+                    type="button"
+                    role="option"
+                    aria-selected="true"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={complete}
+                  >
+                    {first}
+                    <small>Enter ↵</small>
+                  </button>
+                </div>
+              )}
+              <textarea
+                disabled={!first}
+                aria-autocomplete="list"
+                aria-controls={start >= 0 ? "chat-agents" : undefined}
+                aria-activedescendant={start >= 0 ? "chat-iamiko" : undefined}
+                rows={1}
+                ref={field}
+                aria-label="Mensaje"
+                maxLength={1200}
+                placeholder="Escribe a IAmiko…"
+                value={input}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  setCursor(e.target.selectionStart);
+                }}
+                onClick={(e) => setCursor(e.currentTarget.selectionStart)}
+                onKeyUp={(e) => {
+                  if (
+                    ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)
+                  )
+                    setCursor(e.currentTarget.selectionStart);
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    start >= 0 &&
+                    !e.nativeEvent.isComposing &&
+                    !e.shiftKey &&
+                    ["Enter", "Tab", "Escape"].includes(e.key)
+                  ) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (e.key === "Escape") setCursor(-1);
+                    else complete();
+                    return;
+                  }
+                  if (
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing
+                  ) {
+                    e.preventDefault();
+                    send();
+                  }
+                }}
+              />
+              <button
+                disabled={!loaded || busy || !input.trim()}
+                aria-label="Enviar"
+              >
+                <Send size={18} />
+              </button>
+            </form>
+          </>
         )}
-        <textarea
-          disabled={!first}
-          aria-autocomplete="list"
-          aria-controls={start >= 0 ? "chat-agents" : undefined}
-          aria-activedescendant={start >= 0 ? "chat-iamiko" : undefined}
-          rows={1}
-          ref={field}
-          aria-label="Mensaje"
-          maxLength={1200}
-          placeholder="Escribe a IAmiko…"
-          value={input}
-          onChange={(e) => {
-            setInput(e.target.value);
-            setCursor(e.target.selectionStart);
-          }}
-          onClick={(e) => setCursor(e.currentTarget.selectionStart)}
-          onKeyUp={(e) => {
-            if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key))
-              setCursor(e.currentTarget.selectionStart);
-          }}
-          onKeyDown={(e) => {
-            if (
-              start >= 0 &&
-              !e.nativeEvent.isComposing &&
-              !e.shiftKey &&
-              ["Enter", "Tab", "Escape"].includes(e.key)
-            ) {
-              e.preventDefault();
-              e.stopPropagation();
-              if (e.key === "Escape") setCursor(-1);
-              else complete();
-              return;
-            }
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault();
-              send();
-            }
-          }}
-        />
-        <button disabled={busy || !input.trim()} aria-label="Enviar">
-          <Send size={18} />
-        </button>
-      </form>
-      </>}
+      </div>
     </aside>
   );
 }

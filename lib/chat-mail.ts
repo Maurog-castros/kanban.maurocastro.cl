@@ -1,31 +1,6 @@
-import { getToken } from "next-auth/jwt";
-import { cookies } from "next/headers";
-import { NextRequest } from "next/server";
+import { accessToken } from "./google-session";
 import { normalize } from "./chat";
 import type { Lane } from "./board";
-
-export async function accessToken(service: "gmail" | "calendar" = "gmail") {
-  const req = new NextRequest("https://localhost", {
-    headers: { cookie: (await cookies()).toString() },
-  });
-  const token = await getToken({ req });
-  const grant = token?.[service] as
-    { access: string; expires: number; refresh?: string } | undefined;
-  if (!grant) return;
-  if (grant.expires * 1000 > Date.now() + 60000) return grant.access;
-  if (!grant.refresh) return;
-  const r = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    signal: AbortSignal.timeout(6000),
-    body: new URLSearchParams({
-      client_id: process.env.GOOGLE_CLIENT_ID!,
-      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
-      refresh_token: grant.refresh,
-      grant_type: "refresh_token",
-    }),
-  });
-  if (r.ok) return (await r.json()).access_token as string;
-}
 
 export async function checkMail(lists: Lane[], search?: string) {
   const access = await accessToken();

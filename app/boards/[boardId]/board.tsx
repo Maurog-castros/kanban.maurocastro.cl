@@ -341,7 +341,7 @@ export default function Board({
         />
       </header>
       <div className="boardWorkspace">
-      <Chat slug={slug} userId={userId} members={members} open={chatOpen}
+      <Chat key={userId + ":" + slug} slug={slug} userId={userId} members={members} open={chatOpen}
         close={() => setChatOpen(false)} notify={notify} disabled={busy || saving > 0}
         update={next => { if (!inFlight.current) { confirmed.current = next; set(next); } }} />
       <HistoryDrawer slug={slug} open={historyOpen} setOpen={value => { setChatOpen(false); setHistoryOpen(value); }}

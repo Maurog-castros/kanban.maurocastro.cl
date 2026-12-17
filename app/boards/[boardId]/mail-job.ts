@@ -7,7 +7,7 @@ import { requestLetters } from "@/lib/chat-mail";
 import { decide } from "@/lib/mail-decision";
 import { mutate } from "@/lib/mutate";
 
-const access = `SELECT j.* FROM agent_mail_requests j JOIN boards b ON b.id=j.board_id AND b.owner_id=j.owner_id
+const access = `SELECT j.*, UNIX_TIMESTAMP(j.finished_at)*1000 AS receipt_at FROM agent_mail_requests j JOIN boards b ON b.id=j.board_id AND b.owner_id=j.owner_id
  JOIN board_members m ON m.board_id=b.id AND m.user_id=j.agent_id AND m.member_type='agent' AND m.role='editor'
  JOIN agent_accounts a ON a.user_id=j.agent_id AND a.owner_id=j.owner_id AND a.revoked_at IS NULL
  JOIN users u ON u.id=a.user_id AND u.status='active'
@@ -22,7 +22,7 @@ export async function runMailJob(slug: string) {
     params,
   );
   if (!job) return null;
-  if (job.finished_at) return { receipt: String(job.receipt) };
+  if (job.finished_at) return { receipt: String(job.receipt), at: Number(job.receipt_at) };
   const c = await db.getConnection();
   const lists = await (async () => {
     try {
@@ -78,7 +78,7 @@ export async function runMailJob(slug: string) {
       throw Error();
     if (current.finished_at) {
       await tx.rollback();
-      return { receipt: String(current.receipt) };
+      return { receipt: String(current.receipt), at: Number(current.receipt_at) };
     }
     const board = await readBoard(tx, user, slug, true);
     if (
@@ -111,7 +111,7 @@ export async function runMailJob(slug: string) {
     );
     if (saved.affectedRows !== 1) throw Error();
     await tx.commit();
-    return { receipt: decision.receipt, lists: result.lists };
+    return { receipt: decision.receipt, at: Date.now(), lists: result.lists };
   } catch (error) {
     await tx.rollback();
     throw error;

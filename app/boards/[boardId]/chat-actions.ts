@@ -1,4 +1,7 @@
 "use server";
+import { clearHistory, privateBoard, readPrivate, storePrivate } from "@/lib/private-chat";
+import { accessToken } from "@/lib/google-session";
+import { connectionState, type Service } from "@/lib/google-grants";
 import { calendarAnswer } from "@/lib/chat-calendar";
 import { boardChat } from "@/lib/board-chat";
 import { owner, readBoard, type Lane } from "@/lib/board";
@@ -16,6 +19,7 @@ type Reply = {
   text: string;
   system?: boolean;
   engine?: string;
+  unsaved?: boolean;
   preview?: Preview;
   lists?: Lane[];
   mail?: Awaited<ReturnType<typeof checkMail>>;
@@ -39,14 +43,34 @@ export async function chat(
     (!auto && (handle !== participant.handle || !text.trim()))
   )
     throw Error();
-  const user = await owner(),
-    c = await getDb().getConnection();
+  const user = await owner();
+  const db = getDb();
+  const board = await privateBoard(db, user, slug);
+  if (!auto && !confirm) await storePrivate(db, user, board, "user", text);
+  const result = await respond(user, board, slug, text, handle, auto, confirm, history);
+  if (!auto && !result.preview) {
+    try {
+      await storePrivate(db, user, board, result.system ? "system" : "agent", result.text, result.engine ? text : undefined);
+    } catch {
+      return { ...result, unsaved: true };
+    }
+  }
+  return result;
+}
+
+export async function privateHistory(slug: string, before?: number) {
+  return readPrivate(getDb(), await owner(), slug, before);
+}
+
+async function respond(user: number, board: number, slug: string, text: string, handle: string, auto: boolean, confirm?: Preview, history?: unknown): Promise<Reply> {
+  const c = await getDb().getConnection();
   let notes: Note[] = [];
   let lists: Lane[],
     agentId = 0;
   try {
     await c.beginTransaction();
     const b = await readBoard(c, user, slug, !!confirm);
+    if (b.id !== board) throw Error();
     lists = b.lists;
     const [rows] = await c.execute<RowDataPacket[]>(
       "SELECT u.id,u.display_name name,m.role,a.revoked_at,u.status FROM board_members m JOIN boards b ON b.id=m.board_id JOIN users u ON u.id=m.user_id JOIN agent_accounts a ON a.user_id=u.id AND a.owner_id=b.owner_id WHERE m.board_id=? AND m.member_type='agent'" +
@@ -172,14 +196,24 @@ export async function chat(
   return answer(user, agentId, handle, lists, notes, text, history);
 }
 
-export async function sharedChat(slug: string, text?: string, ask = false) {
+export async function sharedChat(slug: string, text?: string, ask = false, before?: number) {
   return boardChat(
     { user: await owner() }, slug, text === undefined ? "GET" : "POST",
-    ask ? ["ask"] : [], new URLSearchParams(), { text },
+    ask ? ["ask"] : [], new URLSearchParams(before ? {before:String(before)} : {}), { text },
   );
 }
 
 export async function upcomingMeetings() {
   await owner();
   return calendarAnswer("hoy", [], false, true);
+}
+
+export async function googleConnection(service: Service) {
+  await owner();
+  if (service !== "gmail" && service !== "calendar") throw Error();
+  return connectionState(service, await accessToken(service));
+}
+
+export async function clearChat(slug: string, mode: "private" | "shared") {
+  await clearHistory(getDb(), await owner(), slug, mode);
 }

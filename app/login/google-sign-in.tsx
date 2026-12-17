@@ -8,7 +8,7 @@ export function GoogleSignIn({ configured, callbackUrl = "/boards" }: { configur
 
   async function handleSignIn() {
     setLoading(true);
-    await signIn("google", { callbackUrl });
+    await signIn("google", { callbackUrl }, { prompt: "select_account" });
     setLoading(false);
   }
 

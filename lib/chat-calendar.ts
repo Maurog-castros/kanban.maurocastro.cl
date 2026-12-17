@@ -1,5 +1,6 @@
 import { eventsFor, targetDay, contextFor } from "./agenda";
-import { accessToken, checkMail } from "./chat-mail";
+import { accessToken } from "./google-session";
+import { checkMail } from "./chat-mail";
 import type { Lane } from "./board";
 
 export async function calendarAnswer(
@@ -19,7 +20,7 @@ export async function calendarAnswer(
     if (!access)
       return {
         system: true,
-        text: "No pude verificar tu agenda. Abre Conexiones y conecta Google Calendar en modo lectura.",
+        text: "No pude verificar tu agenda. Abre Configuración y conecta Google Calendar en modo lectura.",
       };
     const data = await eventsFor(date, access);
     if (reminder) {
@@ -59,7 +60,7 @@ export async function calendarAnswer(
       text:
         "No pude consultar Google Calendar. No verifiqué ningún horario. " +
         (auth
-          ? "Revisa el permiso de lectura en Conexiones."
+          ? "Revisa el permiso de lectura en Configuración."
           : "Intenta nuevamente."),
     };
   }

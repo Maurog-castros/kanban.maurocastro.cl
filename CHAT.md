@@ -1,17 +1,17 @@
 # Chat del tablero
 
-Abre **Chat** junto a Historial y elige una conversación.
+Abre **Chat** junto a Historial. Pulsa el engranaje para elegir la conversación, configurar conexiones y avisos o borrar el historial. El borrado privado afecta solo a tu cuenta en ese tablero. Solo el propietario puede borrar el chat compartido para todos. Se pide confirmación antes de borrar.
 
-- **Privado** se abre por defecto. Conserva hasta 80 mensajes en la pestaña y los descarta al salir o recargar. Las conexiones, avisos y comandos de edición pertenecen a este modo.
-- **Tablero** guarda los mensajes en MySQL y los comparte con los miembros y agentes autorizados. Muestra los últimos 80 y consulta novedades cada 10 segundos mientras está abierto. Para pedir una respuesta escribe `@iamiko ¿Qué vence hoy?`. Solo se consultan datos del tablero. Los mensajes que escribas aquí, incluidos los datos que pegues manualmente, quedan visibles por API.
+- **Privado** se abre por defecto. Guarda la conversación en MySQL por usuario y tablero. Los últimos 80 mensajes se cargan al abrir. Pulsa **Ver mensajes anteriores** para consultar el resto. Las confirmaciones de edición pendientes son temporales. Las conexiones, avisos y comandos de edición pertenecen a este modo.
+- **Tablero** guarda los mensajes en MySQL y los comparte con los miembros y agentes autorizados. Permite consultar páginas de 80 mensajes y consulta novedades cada 10 segundos mientras está abierto. Para pedir una respuesta escribe `@iamiko ¿Qué vence hoy?`. Solo se consultan datos del tablero. Los mensajes que escribas aquí, incluidos los datos que pegues manualmente, quedan visibles por API.
 
 ## Agenda privada
 
-Habilita Google Calendar API en el proyecto OAuth de Kanban. En **Privado → Conexiones → Conectar Google Calendar · lectura** autoriza `calendar.events.readonly`. El acceso está vinculado a la sesión de Google. Si vuelves a iniciar sesión y faltan permisos, reconecta la cuenta.
+Habilita Google Calendar API en el proyecto OAuth de Kanban. En **Chat privado → Configuración → Conectar Google Calendar · lectura** autoriza `calendar.events.readonly`. El acceso está vinculado a la sesión de Google. Si vuelves a iniciar sesión y faltan permisos, reconecta la cuenta.
 
 Pregunta «Revisa mi agenda de hoy» o «Compara mis reuniones del 2026-12-17 con las invitaciones de Gmail». Se consulta el calendario principal para un día de Santiago. La aplicación calcula horarios y cruces directamente, sin enviar los eventos al modelo. Excluye cancelaciones, invitaciones rechazadas y ubicaciones de trabajo. Separa eventos de día completo y omite los eventos marcados como libres al calcular cruces.
 
-Se muestran posibles diferencias con tarjetas activas que vencen ese día. Si pides Gmail o invitaciones, se comparan hasta 15 asuntos de los últimos 30 días. Las coincidencias por palabras son orientativas. En Conexiones puedes activar avisos dentro del panel durante los 15 minutos previos a cada evento del día. Se revisan cada minuto mientras el tablero esté abierto.
+Se muestran posibles diferencias con tarjetas activas que vencen ese día. Si pides Gmail o invitaciones, se comparan hasta 15 asuntos de los últimos 30 días. Las coincidencias por palabras son orientativas. En Configuración puedes activar avisos dentro del panel durante los 15 minutos previos a cada evento del día. Se revisan cada minuto mientras el tablero esté abierto.
 
 ## Chat privado
 
@@ -23,7 +23,7 @@ Se muestran posibles diferencias con tarjetas activas que vencen ese día. Si pi
 
 ## Conexiones
 
-Desde Chat → Conexiones habilita las fuentes que necesites. El proveedor del agente recibe los extractos recuperados y las respuestas previas. Usa solo proveedores autorizados para esos datos. Cada consulta permite hasta dos búsquedas. No se envían las credenciales al modelo.
+Desde Chat → Configuración → Conexiones y avisos habilita las fuentes que necesites. El proveedor del agente recibe los extractos recuperados y las respuestas previas. Usa solo proveedores autorizados para esos datos. Cada consulta permite hasta dos búsquedas. No se envían las credenciales al modelo.
 
 ### Gmail
 

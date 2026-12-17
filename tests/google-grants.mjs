@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { scopes, grantsFor, connectionState } from "../lib/google-grants.ts";
+
+test("La renovación solo se conserva para el mismo usuario y permiso", () => {
+  const old = { sub: "one", gmail: { refresh: "previous" } };
+  const account = { providerAccountId: "one", scope: scopes.gmail };
+  assert.equal(grantsFor(account, old).gmail.refresh, "previous");
+  assert.equal(
+    grantsFor({ ...account, providerAccountId: "two" }, old).gmail.refresh,
+    undefined,
+  );
+  assert.equal(
+    grantsFor({ ...account, scope: scopes.calendar }, old).calendar.refresh,
+    undefined,
+  );
+  assert.deepEqual(
+    grantsFor({ ...account, scope: "openid email profile" }, old),
+    {},
+  );
+  assert.equal(
+    grantsFor({ ...account, refresh_token: "new" }, old).gmail.refresh,
+    "new",
+  );
+});
+test("No se vuelve a OAuth con acceso activo o errores transitorios", async (t) => {
+  let status = 200;
+  const probe = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({}, { status }),
+  );
+  assert.equal(await connectionState("gmail"), "connect");
+  assert.equal(probe.mock.callCount(), 0);
+  for (const k of ["gmail", "calendar"])
+    assert.equal(await connectionState(k, "test"), "connected");
+  status = 401;
+  assert.equal(await connectionState("calendar", "test"), "connect");
+  status = 503;
+  await assert.rejects(connectionState("gmail", "test"));
+});

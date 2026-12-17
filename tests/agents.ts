@@ -1,3 +1,4 @@
+import { clearHistory, readPrivate, storePrivate, privateBoard } from "../lib/private-chat";
 import { boardChat } from "../lib/board-chat";
 import { participant } from "../lib/chat";
 import assert from "node:assert/strict";
@@ -102,6 +103,22 @@ async function test() {
     await assert.rejects(chat(first, " "), { status: 400 });
     await assert.rejects(chat(first, undefined, "after=-1"), { status: 400 });
     await assert.rejects(chat(first, "hola", "", ["ask"]), { status: 409 });
+    const privateId = await privateBoard(c, owner, slug);
+    await storePrivate(c, owner, privateId, "user", "privado");
+    await storePrivate(c, owner, privateId, "agent", "respuesta", "privado");
+    const saved = await readPrivate(c, owner, slug);
+    assert.deepEqual(saved.messages.map(m => m.text), ["privado", "respuesta"]);
+    assert.ok(saved.messages.every(m => m.at > 0));
+    assert.equal((await readPrivate(c, editor, slug)).messages.length, 0);
+    await assert.rejects(readPrivate(c, owner, other));
+    assert.equal((await chat(second)).messages.length, 0);
+    await c.query("INSERT INTO private_chat_messages(board_id,user_id,sender,body) VALUES ?", [
+      Array.from({length:80},()=>[privateId,owner,"user","otro"]),
+    ]);
+    const recent = await readPrivate(c, owner, slug);
+    assert.equal(recent.messages.length, 80);
+    assert.deepEqual((await readPrivate(c, owner, slug, recent.before)).messages,saved.messages);
+    console.log("Historial privado OK");
     const posted = (await chat(first, "mensaje")).messages[0];
     assert.equal(posted.authorId, editor);
     assert.equal((await chat(second)).messages[0].text, "mensaje");
@@ -135,7 +152,17 @@ async function test() {
       delete process.env[prefix + "MODEL"];
       participant.id = original;
     }
-    console.log("Chat compartido OK");
+    await assert.rejects(clearHistory(c, editor, slug, "shared"));
+    await assert.rejects(clearHistory(c, owner, other, "private"));
+    await storePrivate(c, editor, privateId, "user", "otro usuario");
+    await clearHistory(c, owner, slug, "private");
+    assert.equal((await readPrivate(c, owner, slug)).messages.length, 0);
+    assert.equal((await readPrivate(c, editor, slug)).messages.length, 1);
+    assert.ok((await chat(second)).messages.length);
+    await clearHistory(c, owner, slug, "shared");
+    assert.equal((await chat(second)).messages.length, 0);
+    assert.equal((await readPrivate(c, editor, slug)).messages.length, 1);
+    console.log("Chat compartido y borrado aislado OK");
     const root = await request([]);
     assert.equal(root.boards?.length, 1);
     const [a, b] = (await request([slug])).lists!;

@@ -2,9 +2,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import type { SharedMessage } from "@/lib/board-chat";
+import { MessageTime } from "./message-time";
 import { sharedChat } from "./chat-actions";
 import s from "./chat.module.css";
 
+function merge(old: SharedMessage[], page: SharedMessage[]) {
+  return [...new Map([...old, ...page].map((m) => [m.id, m])).values()].sort(
+    (a, b) => a.id - b.id,
+  );
+}
 export function SharedChat({
   slug,
   userId,
@@ -15,6 +21,9 @@ export function SharedChat({
   bot: boolean;
 }) {
   const [messages, setMessages] = useState<SharedMessage[]>([]);
+  const [before, setBefore] = useState<number>();
+  const [loading, setLoading] = useState(false);
+  const prepend = useRef(0);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [writable, setWritable] = useState<boolean>();
@@ -26,6 +35,7 @@ export function SharedChat({
 
   useEffect(() => {
     let active = true;
+    let initial = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
       try {
@@ -33,14 +43,18 @@ export function SharedChat({
         if (!active) return;
         setFailed(false);
         setWritable("canWrite" in data && !!data.canWrite);
+        if (initial || !data.hasMore) {
+          setBefore(data.hasMore ? data.messages[0]?.id : undefined);
+          initial = false;
+        }
         setMessages((old) =>
-          (old.at(-1)?.id ?? 0) > (data.messages.at(-1)?.id ?? 0)
-            ? old
-            : data.messages,
+          data.hasMore ? merge(old, data.messages) : data.messages,
         );
       } catch {
         if (active) {
           setFailed(true);
+          initial = true;
+          setBefore(undefined);
           setMessages([]);
           setWritable(undefined);
         }
@@ -58,6 +72,27 @@ export function SharedChat({
     if (feed.current && follow.current)
       feed.current.scrollTop = feed.current.scrollHeight;
   }, [latest]);
+  useEffect(() => {
+    if (feed.current && prepend.current) {
+      feed.current.scrollTop += feed.current.scrollHeight - prepend.current;
+      prepend.current = 0;
+    }
+  }, [messages]);
+  async function older() {
+    if (!before || loading) return;
+    setLoading(true);
+    try {
+      const page = await sharedChat(slug, undefined, false, before);
+      prepend.current = feed.current?.scrollHeight ?? 0;
+      setMessages((old) => merge(old, page.messages));
+      setBefore(page.hasMore ? page.messages[0]?.id : undefined);
+      setError("");
+    } catch {
+      setError("No se pudo cargar el historial.");
+    } finally {
+      setLoading(false);
+    }
+  }
   async function send() {
     const text = input.trim();
     if (!text || busy || !writable) return;
@@ -70,15 +105,7 @@ export function SharedChat({
         bot && /^@iamiko(?:\s|$)/i.test(text),
       );
       follow.current = true;
-      setMessages((old) =>
-        [
-          ...new Map(
-            [...old, ...result.messages].map((m) => [m.id, m]),
-          ).values(),
-        ]
-          .sort((a, b) => a.id - b.id)
-          .slice(-80),
-      );
+      setMessages((old) => merge(old, result.messages));
       setInput("");
     } catch {
       setError(
@@ -100,31 +127,21 @@ export function SharedChat({
             el.scrollHeight - el.clientHeight - el.scrollTop < 48;
         }}
       >
-        <p>
-          Los miembros y agentes del tablero pueden leer estos mensajes. Se
-          guardan los envíos y se muestran los últimos 80.
-        </p>
-        {bot && (
-          <p>Escribe @iamiko para consultar el tablero sin Gmail ni GitHub.</p>
-        )}
         {failed ? (
           <p role="alert">No se pudo consultar el chat.</p>
         ) : writable === undefined ? (
           <p>Cargando…</p>
-        ) : (
-          !messages.length && <p>Aún no hay mensajes.</p>
+        ) : null}
+        {before && (
+          <button onClick={older} disabled={loading}>
+            Ver mensajes anteriores
+          </button>
         )}
         {messages.map((m) => (
           <div className={s.bubble} key={m.id} data-own={m.authorId === userId}>
             <b>
               {m.kind === "fallback" ? "Sistema" : m.author}{" "}
-              <small>
-                ·{" "}
-                {new Date(m.at).toLocaleString("es-CL", {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
-              </small>
+              <MessageTime at={m.at} />
             </b>
             {m.text}
           </div>

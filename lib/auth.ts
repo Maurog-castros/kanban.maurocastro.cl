@@ -1,3 +1,5 @@
+import { googleSession } from "./google-session";
+import { grantsFor } from "./google-grants";
 import type { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import { getDb } from "@/lib/db";
@@ -18,7 +20,7 @@ export const authOptions: NextAuthOptions = {
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
-      authorization: { params: { prompt: "select_account" } },
+      authorization: { params: { scope: "openid email profile" } },
     }),
   ],
   callbacks: {
@@ -26,16 +28,8 @@ export const authOptions: NextAuthOptions = {
       if (account) {
         delete token.gmail;
         delete token.calendar;
-        const scopes = account.scope?.split(" ") ?? [];
-        for (const service of ["gmail", "calendar"]) {
-          const scope = service === "gmail" ? "gmail.readonly" : "calendar.events.readonly";
-          if (!scopes.includes("https://www.googleapis.com/auth/" + scope)) continue;
-          token[service] = {
-            access: account.access_token,
-            expires: account.expires_at,
-            refresh: account.refresh_token,
-          };
-        }
+        const previous = account.refresh_token ? null : await googleSession();
+        Object.assign(token, grantsFor(account, previous));
       }
       return token;
     },
