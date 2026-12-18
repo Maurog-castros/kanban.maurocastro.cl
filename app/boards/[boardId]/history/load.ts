@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { owner } from "@/lib/board";
 import { getDb } from "@/lib/db";
 import { history } from "@/lib/journal";
+import { historyTime } from "@/lib/history-time";
 import type { RowDataPacket } from "mysql2/promise";
 
 export async function loadHistory(
@@ -44,6 +45,7 @@ export async function loadHistory(
       selected || undefined,
     );
     return {
+      serverMs: Date.now(),
       name: String(b.name),
       lists: lists.map((l) => ({
         id: String(l.id),
@@ -64,9 +66,7 @@ export async function loadHistory(
         user_id: Number(e.user_id),
         actor_type: String(e.actor_type),
         message: String(e.message ?? ""),
-        date: new Date(e.stamp * 1000).toLocaleString("es-CL", {
-          timeZone: "America/Santiago",
-        }),
+        date: historyTime(e.stamp),
         route: e.target_list
           ? [
               e.source_list !== e.target_list && name(e.source_list),

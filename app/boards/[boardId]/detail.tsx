@@ -1015,6 +1015,8 @@ export function DetailView({
                 {e.agentId?<a href={"/boards/"+encodeURIComponent(slug)+"/history?author="+e.agentId} title="Ver actividad de este agente"><strong>{e.name}</strong></a>:<strong>{e.name}</strong>} {!e.comment && <span style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{e.text}</span>}{" "}
                 <a href={"?card=" + t.id + "#event-" + e.id}>
                   {new Date(e.stamp * 1000).toLocaleString("es-CL", {
+                    timeZone: "America/Santiago",
+                    hourCycle: "h23",
                     day: "numeric",
                     month: "short",
                     year: "numeric",

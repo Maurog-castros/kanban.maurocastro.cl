@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { History, RefreshCw, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { AgentBadge } from "@/app/agents/identity";
 import { loadHistory } from "./load";
+import { clockWarning } from "@/lib/history-time";
 import s from "./drawer.module.css";
 
 type Page = Awaited<ReturnType<typeof loadHistory>>;
@@ -89,13 +90,16 @@ function Feed({
   onCard: Props["onCard"];
 }) {
   const [data, setData] = useState<Page>();
+  const [warning, setWarning] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let current = true;
     loadHistory(slug, list, author)
       .then((page) => {
-        if (current) setData(page);
+        if (!current) return;
+        setWarning(clockWarning(page.serverMs, Date.now()));
+        setData(page);
       })
       .catch(() => {
         if (current)
@@ -153,11 +157,12 @@ function Feed({
       </div>
       {error && <div role="alert">{error}</div>}
       <div className={s.feed}>
+        {warning && <p role="status">{warning}</p>}
         {!data.events.length && <p>Sin actividad registrada.</p>}
         {data.events.map((e) => (
           <section key={e.id}>
             <small>
-              {e.date} · Chile · #{e.id}
+              {e.date} · Santiago · #{e.id}
             </small>
             <div>
               {e.actor_type === "agent" && <AgentBadge id={e.user_id} />}{" "}

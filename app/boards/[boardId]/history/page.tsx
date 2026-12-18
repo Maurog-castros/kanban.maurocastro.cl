@@ -42,7 +42,7 @@ export default async function History({
       {data.events.map((e) => (
         <section key={e.id}>
           <small>
-            {e.date} · Chile ·{" "}
+            {e.date} · Santiago ·{" "}
             {e.actor_type === "agent" && <AgentBadge id={e.user_id} />}{" "}
             <strong>{e.actor}</strong> · Evento #{e.id}
           </small>
