@@ -82,6 +82,9 @@
   color: #adb9cc;
   font-size: 12px;
 }
+.feed summary {
+  color: #93c2ff;
+}
 .feed .card {
   display: block;
   color: #93c2ff;

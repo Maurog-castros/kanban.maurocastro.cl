@@ -225,6 +225,11 @@ async function test() {
     assert.equal(read.card?.detail?.members[0], editor);
     assert.equal(read.events?.[0].handoff.next, handoff.next);
     assert.equal(read.card?.revision, moved.revision);
+    const timeline = (await request([slug, "history"], "GET", null, second)).events!;
+    assert.ok(timeline.some(e => e.source_list_title === a.title &&
+      e.target_list_title === b.title && e.current_list_title === b.title));
+    assert.ok(timeline.every((e, i) => !i || timeline[i - 1].id > e.id));
+    await assert.rejects(request([other, "history"]), { status: 404 });
     for (const lane of [a, b]) {
       const history = await request(
         [slug, "history"],

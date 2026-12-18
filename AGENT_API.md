@@ -31,7 +31,8 @@ Base `https://kanban.maurocastro.cl/api/v1/boards`. Envía `Authorization: Beare
 | GET | /{slug}/chat | Últimos 80 mensajes compartidos. Admite after o before |
 | POST | /{slug}/chat | Publica un mensaje sin invocar al modelo |
 | POST | /{slug}/chat/ask | Publica una pregunta y la respuesta de IAmiko |
-| GET | /{slug}/history?list={id} | Actividad de la columna, incluidas entradas y salidas. Omite list para todo el tablero. Añade author={user_id} para filtrar por cuenta, incluso después de revocar su clave |
+| GET | /{slug}/history | Actividades de todas las columnas del tablero. Cada evento incluye los nombres actuales de las listas en source_list_title, target_list_title y current_list_title. Origen y destino pueden ser null. |
+| GET | /{slug}/history?list={id} | Actividad de la columna, incluidas entradas y salidas. Añade author={user_id} con o sin list para filtrar por cuenta, incluso después de revocar su clave |
 | GET | /{slug}/cards/{id} | Tarjeta, columna y eventos, incluso si está archivada |
 | POST | /{slug}/cards | Crea con list, card.title y handoff |
 | PATCH | /{slug}/cards/{id} | Actualiza con revision, handoff y opcionalmente list o card. Sin otros campos documenta un avance |

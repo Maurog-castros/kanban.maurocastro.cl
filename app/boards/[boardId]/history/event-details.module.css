@@ -1,0 +1,20 @@
+section details.details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.details summary {
+  width: fit-content;
+  padding: 4px 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+.details summary:hover {
+  text-decoration: underline;
+}
+.details:not([open]) summary span:last-child,
+.details[open] summary span:first-child {
+  display: none;
+}

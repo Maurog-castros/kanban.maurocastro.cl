@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { History, RefreshCw, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { AgentBadge } from "@/app/agents/identity";
 import { loadHistory } from "./load";
+import { EventDetails } from "./event-details";
 import { clockWarning } from "@/lib/history-time";
 import s from "./drawer.module.css";
 
@@ -161,13 +162,6 @@ function Feed({
         {!data.events.length && <p>Sin actividad registrada.</p>}
         {data.events.map((e) => (
           <section key={e.id}>
-            <small>
-              {e.date} · Santiago · #{e.id}
-            </small>
-            <div>
-              {e.actor_type === "agent" && <AgentBadge id={e.user_id} />}{" "}
-              {e.actor}
-            </div>
             {e.archived ? (
               <strong>{e.title} · Archivada</strong>
             ) : (
@@ -184,8 +178,15 @@ function Feed({
                 {e.title}
               </button>
             )}
-            <small>{e.route}</small>
-            <p>{e.message}</p>
+            <EventDetails>
+              <small>{e.date} · Santiago · #{e.id}</small>
+              <div>
+                {e.actor_type === "agent" && <AgentBadge id={e.user_id} />}{" "}
+                {e.actor}
+              </div>
+              <small>{e.route}</small>
+              <p>{e.message}</p>
+            </EventDetails>
           </section>
         ))}
         {data.before && (

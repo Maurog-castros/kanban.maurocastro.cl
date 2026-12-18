@@ -1,6 +1,7 @@
 import { AgentBadge } from "@/app/agents/identity";
 import Link from "next/link";
 import { loadHistory } from "./load";
+import { EventDetails } from "./event-details";
 import styles from "../../../agents/panel.module.css";
 export default async function History({
   params,
@@ -41,11 +42,6 @@ export default async function History({
       {!data.events.length && <p>Sin actividad registrada.</p>}
       {data.events.map((e) => (
         <section key={e.id}>
-          <small>
-            {e.date} · Santiago ·{" "}
-            {e.actor_type === "agent" && <AgentBadge id={e.user_id} />}{" "}
-            <strong>{e.actor}</strong> · Evento #{e.id}
-          </small>
           <h2>
             {e.archived ? (
               e.title + " · Archivada"
@@ -53,8 +49,15 @@ export default async function History({
               <Link href={board + "?card=" + e.card_id}>{e.title}</Link>
             )}
           </h2>
-          <small>{e.route}</small>
-          <pre>{e.message}</pre>
+          <EventDetails>
+            <small>
+              {e.date} · Santiago ·{" "}
+              {e.actor_type === "agent" && <AgentBadge id={e.user_id} />}{" "}
+              <strong>{e.actor}</strong> · Evento #{e.id}
+            </small>
+            <small>{e.route}</small>
+            <pre>{e.message}</pre>
+          </EventDetails>
         </section>
       ))}
       {data.before && (
